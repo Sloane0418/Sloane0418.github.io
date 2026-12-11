@@ -1,6 +1,9 @@
-/* 主逻辑：新闻跟读 / 单词卡 / 单句评分 / 记录 */
+/* 主逻辑：每日语料索引 / 新闻跟读 / 单词卡 / 单句评分 / 记录 */
 (function () {
   "use strict";
+
+  const NEWS = window.NEWS || [];
+  const DICT = window.DICT || {};
 
   /* ================= 本地记录 ================= */
   const KEY = "speaklab.v1";
@@ -85,7 +88,72 @@
     toastTimer = setTimeout(() => el.classList.add("hidden"), ms || 2200);
   }
 
-  const state = { article: 0, rate: 1, playAll: false, recording: null, cn: false };
+  const state = { article: 0, rate: 1, playAll: false, recording: null, cn: false, filter: "today", shift: 0 };
+
+  /* ================= 每日语料 ================= */
+  const PER_DAY = 7;
+
+  function dayIndex() { return Math.floor(Date.now() / 86400000); }
+
+  function dailySet() {
+    const n = NEWS.length;
+    if (!n) return [];
+    const start = (((dayIndex() + state.shift) * PER_DAY) % n + n) % n;
+    const out = [];
+    for (let k = 0; k < Math.min(PER_DAY, n); k++) out.push((start + k) % n);
+    return out;
+  }
+
+  function wordsOf(a) {
+    return a.s.reduce((n, row) => n + row[0].split(/\s+/).filter(Boolean).length, 0);
+  }
+
+  function todayLabel() {
+    const d = new Date();
+    const p = (n) => String(n).padStart(2, "0");
+    return (d.getMonth() + 1) + "/" + d.getDate();
+  }
+
+  function currentIndices() {
+    if (state.filter === "today") return dailySet();
+    return NEWS.map((_, i) => i).filter((i) => {
+      const a = NEWS[i];
+      if (state.filter === "all") return true;
+      if (state.filter.indexOf("tp:") === 0) return a.tp === state.filter.slice(3);
+      if (state.filter.indexOf("rg:") === 0) return a.rg === state.filter.slice(3);
+      return true;
+    });
+  }
+
+  function renderChips() {
+    const tps = [], rgs = [];
+    NEWS.forEach((a) => {
+      if (tps.indexOf(a.tp) < 0) tps.push(a.tp);
+      if (rgs.indexOf(a.rg) < 0) rgs.push(a.rg);
+    });
+    const defs = [{ id: "today", name: "今日" }, { id: "all", name: "全部" }]
+      .concat(tps.map((t) => ({ id: "tp:" + t, name: t })))
+      .concat(rgs.map((r) => ({ id: "rg:" + r, name: r })));
+    const box = $("#newsChips");
+    if (!box) return;
+    box.innerHTML = defs.map((d) => (
+      '<button class="nchip' + (state.filter === d.id ? " active" : "") + '" data-f="' + esc(d.id) + '">' + esc(d.name) + "</button>"
+    )).join("");
+  }
+
+  function renderMeta() {
+    const meta = $("#newsMeta");
+    if (!meta) return;
+    const idx = currentIndices();
+    const words = idx.reduce((n, i) => n + wordsOf(NEWS[i]), 0);
+    if (state.filter === "today") {
+      meta.textContent = "今日语料 · " + idx.length + " 篇 · 约 " + words + " 词 · " + todayLabel();
+    } else {
+      meta.textContent = "筛选结果 · " + idx.length + " 篇 · 约 " + words + " 词";
+    }
+    const sh = $("#btnShuffle");
+    if (sh) sh.classList.toggle("hidden", state.filter !== "today");
+  }
 
   /* ================= 标签页 ================= */
   function switchView(name) {
@@ -101,7 +169,7 @@
   });
 
   /* ================= 分词与渲染 ================= */
-  const WORD_RE = /[A-Za-z0-9][A-Za-z0-9'\\-]*/g;
+  const WORD_RE = /[A-Za-z0-9][A-Za-z0-9'\-]*/g;
 
   function dictLookup(raw) {
     const w = raw.toLowerCase();
@@ -125,7 +193,6 @@
     return out;
   }
 
-  /* 组词：优先合成短语（supply chain / year on year …） */
   function buildSpans(text) {
     const toks = tokenize(text);
     const spans = [];
@@ -228,12 +295,16 @@
 
   /* ================= 文章列表 ================= */
   function renderList() {
-    $("#articleList").innerHTML = NEWS.map((a, i) => (
-      '<button class="art-item' + (i === state.article ? " active" : "") + '" data-i="' + i + '">' +
-      '<span class="i-tag">' + esc(a.tag) + " · " + esc(a.level) + "</span>" +
-      '<span class="i-title">' + esc(a.title) + "</span>" +
-      '<span class="i-cn">' + esc(a.titleCn) + "</span></button>"
-    )).join("");
+    const idx = currentIndices();
+    if (!idx.length) { $("#articleList").innerHTML = '<p class="empty">这个索引下还没有文章。</p>'; return; }
+    if (idx.indexOf(state.article) < 0) state.article = idx[0];
+    $("#articleList").innerHTML = idx.map((i) => {
+      const a = NEWS[i];
+      return '<button class="art-item' + (i === state.article ? " active" : "") + '" data-i="' + i + '">' +
+        '<span class="i-tag">' + esc(a.tp) + " · " + esc(a.rg) + " · " + esc(a.lv) + "</span>" +
+        '<span class="i-title">' + esc(a.t) + "</span>" +
+        '<span class="i-cn">' + esc(a.tn) + "</span></button>";
+    }).join("");
   }
 
   $("#articleList").addEventListener("click", (e) => {
@@ -248,25 +319,50 @@
     renderArticle();
   });
 
+  const chipBox = $("#newsChips");
+  if (chipBox) chipBox.addEventListener("click", (e) => {
+    const b = e.target.closest(".nchip");
+    if (!b) return;
+    state.filter = b.dataset.f;
+    Speech.cancel();
+    renderChips();
+    renderMeta();
+    renderList();
+    renderArticle();
+  });
+
+  const shuffleBtn = $("#btnShuffle");
+  if (shuffleBtn) shuffleBtn.addEventListener("click", () => {
+    state.shift += 1;
+    Speech.cancel();
+    renderMeta();
+    renderList();
+    renderArticle();
+    toast("已换一批：今日语料重新抽取");
+  });
+
   /* ================= 正文渲染 ================= */
   function renderArticle() {
     const a = NEWS[state.article];
-    $("#artKicker").textContent = (a.tag + " · " + a.level + " · " + a.sentences.length + " 句").toUpperCase();
-    $("#artTitle").textContent = a.title;
-    $("#artTitleCn").textContent = a.titleCn;
-    $("#artSource").textContent = a.source;
-    $("#artLink").href = a.sourceUrl;
-    $("#artLevel").textContent = a.level;
-    $("#artTip").textContent = "重点：" + a.tips;
+    if (!a) return;
+    $("#artKicker").textContent = (a.tp + " · " + a.rg + " · " + a.lv + " · " + a.s.length + " 句").toUpperCase();
+    $("#artTitle").textContent = a.t;
+    $("#artTitleCn").textContent = a.tn;
+    $("#artSource").textContent = a.src || "综合公开报道";
+    const link = $("#artLink");
+    if (link) link.style.display = a.url ? "" : "none";
+    if (a.url && link) link.href = a.url;
+    $("#artLevel").textContent = a.lv;
+    $("#artTip").textContent = "重点：" + (a.tip || "");
 
     const box = $("#sentences");
-    box.innerHTML = a.sentences.map((s, i) => {
-      const r = sentenceHTML(s.en);
+    box.innerHTML = a.s.map((row, i) => {
+      const r = sentenceHTML(row[0]);
       return (
         '<div class="sent" data-i="' + i + '">' +
         '<span class="num">' + (i + 1) + "</span>" +
         '<p class="en">' + r.html + "</p>" +
-        '<p class="cn">' + esc(s.cn) + "</p>" +
+        '<p class="cn">' + esc(row[1]) + "</p>" +
         '<div class="sent-actions">' +
         '<button class="icon-btn" data-act="play" title="朗读（常速）">▶</button>' +
         '<button class="icon-btn" data-act="slow" title="慢速朗读">🐢</button>' +
@@ -282,7 +378,7 @@
   let playingIdx = -1;
 
   function spansOf(sentEl, i) {
-    if (!sentEl._spans) sentEl._spans = buildSpans(NEWS[state.article].sentences[i].en);
+    if (!sentEl._spans) sentEl._spans = buildSpans(NEWS[state.article].s[i][0]);
     return sentEl._spans;
   }
 
@@ -309,7 +405,7 @@
     clearHighlight();
     playingIdx = i;
     sent.classList.add("playing");
-    const text = NEWS[state.article].sentences[i].en;
+    const text = NEWS[state.article].s[i][0];
     Speech.speak(text, {
       rate: slow ? 0.72 : state.rate,
       onBoundary: (ci) => highlightAt(sent, ci),
@@ -317,7 +413,7 @@
         clearHighlight();
         if (state.playAll && playingIdx === i) {
           const next = i + 1;
-          if (next < NEWS[state.article].sentences.length) setTimeout(() => playSentence(next), 380);
+          if (next < NEWS[state.article].s.length) setTimeout(() => playSentence(next), 380);
           else { state.playAll = false; $("#btnPlayAll").classList.remove("on"); $("#btnPlayAll").textContent = "▶ 整篇连播"; }
         }
       }
@@ -386,10 +482,10 @@
       const b = e.target.closest("button[data-a]");
       if (!b) return;
       if (b.dataset.a === "retry") record(i);
-      if (b.dataset.a === "demo") Speech.speak(a.sentences[i].en, { rate: 0.68 });
+      if (b.dataset.a === "demo") Speech.speak(a.s[i][0], { rate: 0.68 });
     });
 
-    Store.practice("sentence", a.sentences[i].en.slice(0, 46) + "…", result.score, 30);
+    Store.practice("sentence", a.s[i][0].slice(0, 46) + "…", result.score, 30);
   }
 
   function record(i) {
@@ -410,7 +506,6 @@
     if (old) old.remove();
     sentEl.appendChild(tip);
 
-    /* 同步录一份自己的声音，便于回放对比 */
     let mediaRec = null;
     let chunks = [];
     const stopMedia = () => { try { if (mediaRec && mediaRec.state === "recording") mediaRec.stop(); } catch (e) {} };
@@ -442,7 +537,7 @@
         btn.classList.remove("rec");
         state.recording = null;
         stopMedia();
-        const result = Speech.scoreSentence(NEWS[state.article].sentences[i].en, t);
+        const result = Speech.scoreSentence(NEWS[state.article].s[i][0], t);
         renderScore(sentEl, i, t, result);
       },
       onError: (err) => {
@@ -509,7 +604,7 @@
       ? hist.map((h) => {
         const d = new Date(h.t);
         const t = (d.getMonth() + 1) + "/" + d.getDate() + " " + String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
-        const label = h.type === "scene" ? "情景 · " + h.label : h.label;
+        const label = h.type === "scene" ? "情景 · " + h.label : h.type === "custom" ? "自定义 · " + h.label : h.label;
         return '<div class="hrow"><time>' + t + '</time><div class="h-main">' + esc(label) + "</div>" +
           (typeof h.score === "number" ? '<span class="h-score">' + h.score + "</span>" : "") + "</div>";
       }).join("")
@@ -533,11 +628,13 @@
 
   /* ================= 启动 ================= */
   const App = {
-    switchView, refreshToday, renderMe, Store, toast,
-    state
+    switchView, refreshToday, renderMe, Store, toast, state,
+    dailySet, wordsOf
   };
   window.App = App;
 
+  renderChips();
+  renderMeta();
   renderList();
   renderArticle();
   refreshToday();
