@@ -108,3 +108,23 @@ window.SOPEN = window.SOPEN || {};
     });
   });
 })();
+
+/* The daily-pick line still said "5 or 10 available" from before the 15-round option. */
+document.addEventListener("DOMContentLoaded", function () {
+  function fixDaily() {
+    const card = document.getElementById("dailyCard");
+    if (!card) return;
+    const paras = card.querySelectorAll("p");
+    for (let i = 0; i < paras.length; i++) {
+      const p = paras[i];
+      if (p.textContent.indexOf("5 or 10 available") > -1) {
+        p.textContent = p.textContent.replace("5 or 10 available", "5 / 10 / 15 available");
+      }
+    }
+  }
+  fixDaily();
+  const card = document.getElementById("dailyCard");
+  if (card && window.MutationObserver) {
+    new MutationObserver(fixDaily).observe(card, { childList: true, subtree: true });
+  }
+});
