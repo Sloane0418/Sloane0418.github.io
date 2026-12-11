@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SpeakLab · 外贸口语训练台</title>
+<meta name="description" content="新闻跟读 + AI 情景对话：单词释义、单句发音、语音评分与发音纠正，专为外贸与展会英语设计。">
+<meta name="theme-color" content="#F5F3EE">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="SpeakLab">
+<meta property="og:title" content="SpeakLab · 外贸口语训练台">
+<meta property="og:description" content="新闻跟读 + AI 情景对话：单词释义、单句发音、语音评分与发音纠正。">
+<link rel="stylesheet" href="assets/css/style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎙️</text></svg>">
+</head>
+<body>
+<header class="topbar">
+  <div class="wrap topbar-inner">
+    <a class="brand" href="#" onclick="return false;">
+      <span class="brand-mark">SL</span>
+      <span class="brand-text">
+        <strong>SpeakLab</strong>
+        <em>外贸 · 展会口语训练台</em>
+      </span>
+    </a>
+
+    <nav class="tabs" id="tabs">
+      <button class="tab active" data-view="news">新闻跟读</button>
+      <button class="tab" data-view="scenes">情景训练</button>
+      <button class="tab" data-view="me">我的记录</button>
+    </nav>
+
+    <div class="today" id="todayChip" title="今天累计开口练习时长">
+      <span class="dot"></span><span id="todayMin">0 / 15</span><small>分钟</small>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <!-- ============ 新闻跟读 ============ -->
+  <section class="view" id="view-news">
+    <div class="news-layout">
+      <aside class="news-side">
+        <p class="side-label">今日语料 · 4 篇</p>
+        <div class="article-list" id="articleList"></div>
+        <div class="side-note">
+          <strong>怎么练</strong>
+          <p>点单词看释义，点句子听整句；按 🎤 录一句，立刻拿到分数和发音纠正。</p>
+        </div>
+      </aside>
+
+      <article class="reader" id="reader">
+        <header class="reader-head">
+          <p class="kicker" id="artKicker"></p>
+          <h1 id="artTitle"></h1>
+          <p class="art-cn" id="artTitleCn"></p>
+          <div class="art-meta">
+            <span id="artSource"></span>
+            <a id="artLink" target="_blank" rel="noopener">原文 ↗</a>
+            <span class="level" id="artLevel"></span>
+          </div>
+          <p class="art-tip" id="artTip"></p>
+        </header>
+
+        <div class="reader-toolbar">
+          <div class="tool-group">
+            <label for="rate">语速</label>
+            <select id="rate">
+              <option value="0.7">0.7× 慢</option>
+              <option value="0.85">0.85×</option>
+              <option value="1" selected>1.0× 常速</option>
+              <option value="1.15">1.15× 快</option>
+            </select>
+          </div>
+          <button class="btn ghost" id="btnPlayAll">▶ 整篇连播</button>
+          <button class="btn ghost" id="btnCn">译文 隐藏</button>
+          <button class="btn ghost" id="btnResetScore">清除评分</button>
+          <span class="tool-hint">支持 Chrome / Edge 的语音识别</span>
+        </div>
+
+        <div class="sentences" id="sentences"></div>
+        <p class="reader-foot">语料改写自公开报道，仅作口语练习；点击来源可查看原文。</p>
+      </article>
+    </div>
+  </section>
+
+  <!-- ============ 情景训练 ============ -->
+  <section class="view hidden" id="view-scenes">
+    <div class="section-head">
+      <div>
+        <h2>AI 情景训练</h2>
+        <p>选一个场景，我先开口，你用英文接。每句话都给三种说法和地道度点评。</p>
+      </div>
+      <div class="chips" id="sceneFilter">
+        <button class="chip active" data-f="all">全部</button>
+        <button class="chip" data-f="商务">商务</button>
+        <button class="chip" data-f="日常">日常</button>
+      </div>
+    </div>
+    <div class="scene-grid" id="sceneGrid"></div>
+    <p class="grid-foot">场景脚本围绕韩系车全车件出口设计，覆盖展会、报价、议价、跟进、投诉与差旅。</p>
+  </section>
+
+  <!-- ============ 我的记录 ============ -->
+  <section class="view hidden" id="view-me">
+    <div class="section-head">
+      <div>
+        <h2>我的训练记录</h2>
+        <p>数据只保存在这台设备的浏览器里，不上传。</p>
+      </div>
+      <button class="btn ghost" id="btnClearAll">清空记录</button>
+    </div>
+
+    <div class="stat-row">
+      <div class="stat"><span class="stat-num" id="stDays">0</span><span class="stat-label">连续天数</span></div>
+      <div class="stat"><span class="stat-num" id="stSent">0</span><span class="stat-label">跟读句子</span></div>
+      <div class="stat"><span class="stat-num" id="stAvg">—</span><span class="stat-label">平均分</span></div>
+      <div class="stat"><span class="stat-num" id="stMin">0</span><span class="stat-label">累计分钟</span></div>
+    </div>
+
+    <div class="two-col">
+      <div class="panel">
+        <h3>生词本 <small id="vocabCount"></small></h3>
+        <div id="vocabList" class="vocab"></div>
+      </div>
+      <div class="panel">
+        <h3>最近练习</h3>
+        <div id="historyList" class="history"></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- 单词浮层 -->
+<div class="popover hidden" id="popover">
+  <div class="pop-head"><strong id="popWord"></strong><span class="ipa" id="popIpa"></span><span class="pos" id="popPos"></span></div>
+  <p class="pop-cn" id="popCn"></p>
+  <p class="pop-en" id="popEn"></p>
+  <div class="pop-actions">
+    <button data-a="say">🔊 英音</button>
+    <button data-a="slow">🐢 慢速</button>
+    <button data-a="save">☆ 收藏</button>
+  </div>
+</div>
+
+<!-- 情景训练室 -->
+<div class="studio hidden" id="studio">
+  <div class="studio-inner">
+    <header class="studio-head">
+      <button class="btn ghost small" id="studioBack">← 退出</button>
+      <div class="studio-title">
+        <strong id="stSceneName"></strong>
+        <span id="stSceneSub"></span>
+      </div>
+      <div class="studio-progress"><span id="stStep">1 / 5</span><div class="pbar"><i id="stBar"></i></div></div>
+    </header>
+
+    <div class="studio-body">
+      <div class="goal-card">
+        <span class="goal-label">本场目标</span>
+        <p id="stGoal"></p>
+        <div class="goal-bank" id="stBank"></div>
+      </div>
+
+      <div class="chat" id="chat"></div>
+
+      <div class="reply-area" id="replyArea">
+        <p class="reply-label">选一句说，或自己造一句</p>
+        <div class="options" id="options"></div>
+        <div class="free-row">
+          <input id="freeInput" type="text" placeholder="也可以自己说一句英文…" autocomplete="off">
+          <button class="btn ghost small" id="btnMicFree" title="语音输入">🎤</button>
+          <button class="btn solid small" id="btnSendFree">发送</button>
+        </div>
+      </div>
+
+      <div class="recap hidden" id="recap"></div>
+    </div>
+  </div>
+</div>
+
+<div class="toast hidden" id="toast"></div>
+
+<script src="assets/js/data-news.js"></script>
+<script src="assets/js/data-dict.js"></script>
+<script src="assets/js/data-scenes.js"></script>
+<script src="assets/js/speech.js"></script>
+<script src="assets/js/app.js"></script>
+<script src="assets/js/scene.js"></script>
+</body>
+</html>
