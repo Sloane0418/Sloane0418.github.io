@@ -34,6 +34,30 @@ window.Speech = (function () {
     window.speechSynthesis.onvoiceschanged = load;
   }
 
+  /* 用户点了单词：紧接着由「连续朗读」排上队的下一句直接作废，
+     免得点完单词页面还自己一句句往下读。 */
+  let lastWordTap = 0;
+  if (typeof document !== "undefined") {
+    document.addEventListener("click", function (e) {
+      const t = e.target;
+      if (t && t.closest && t.closest("#sentences .w")) lastWordTap = Date.now();
+    }, true);
+  }
+
+  function clearHighlightWords() {
+    const ws = document.querySelectorAll(".w.speaking");
+    for (let i = 0; i < ws.length; i++) ws[i].classList.remove("speaking");
+  }
+
+  function cancelPendingChain(body) {
+    if (body.indexOf(" ") === -1) return false;        // 单词本身不拦
+    if (Date.now() - lastWordTap > 600) return false;
+    const hot = document.querySelectorAll(".sent.playing");
+    for (let i = 0; i < hot.length; i++) hot[i].classList.remove("playing");
+    clearHighlightWords();
+    return true;
+  }
+
   function clearTimers() {
     if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; }
     if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
@@ -84,6 +108,7 @@ window.Speech = (function () {
       if (opt.onEnd) opt.onEnd();
       return;
     }
+    if (cancelPendingChain(body)) { gen += 1; clearTimers(); return; }
     const synth = window.speechSynthesis;
     const my = (gen += 1);
     const rate = opt.rate || 1;
