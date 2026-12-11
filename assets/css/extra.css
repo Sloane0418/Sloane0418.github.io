@@ -1,0 +1,4 @@
+/* 小修补：卡片底部信息过长时的省略与箭头保留 */
+.scene-card .sc-foot{gap:10px}
+.scene-card .sc-foot>span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.scene-card .start{flex:0 0 auto;white-space:nowrap}
