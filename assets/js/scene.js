@@ -57,7 +57,6 @@
     return "trade";
   }
 
-  /* 开放对话题库 */
   const OPENQ = {
     trade: [
       ["Before we go further — how do you usually handle after-sales in our market?", "先问一句，你们在我们市场一般怎么处理售后？"],
@@ -299,8 +298,12 @@
     plan = buildPlan(s, len);
     total = plan.length;
     step = 0; picked = []; tips = []; busy = false;
+    const base = (s.order || []).length;
+    const openN = Math.max(0, total - base);
+    const estMin = Math.max(3, Math.round(s.minutes * total / Math.max(1, base)));
     $("#stSceneName").textContent = (s.icon || "🧩") + " " + s.title;
-    $("#stSceneSub").textContent = s.scene + " · " + total + " 轮 · 约 " + s.minutes + " 分钟";
+    $("#stSceneSub").textContent = s.scene + " · " + total + " 轮" +
+      (openN ? "（含 " + openN + " 轮开放对话）" : "") + " · 约 " + estMin + " 分钟";
     $("#stGoal").textContent = s.goal;
     $("#stBank").innerHTML = s.bank.map((b) => "<span>" + esc(b) + "</span>").join("");
     $("#chat").innerHTML = "";
@@ -503,7 +506,7 @@
 
     const hitTxt = r.used.length
       ? "带到了要点：" + r.used.slice(0, 3).join("、")
-      : "这轮没用到本课关键词，下次把一个词塞进去，对方更好接话";
+      : "这轮没用上本课关键词，下次塞一个进去，对方更好接话";
     const tipTxt = r.sc >= 3
       ? "说全了：有内容、有理由，句子也够长。"
       : r.sc === 2
@@ -559,11 +562,12 @@
       '<p class="reply-label" style="margin-bottom:6px">带走这几句</p>' +
       '<ul class="rlist">' + uniq.slice(0, 6).map((t) => "<li>" + esc(t.en) + "</li>").join("") + "</ul>" +
       '<div class="ractions"><button class="btn solid" id="rcAgain">再练一次</button>' +
-      '<button class="btn ghost" id="rcLonger">挑战 10 轮</button>' +
+      (total < 10 ? '<button class="btn ghost" id="rcLonger">挑战 10 轮</button>' : "") +
       '<button class="btn ghost" id="rcOther">回场景库</button></div>';
 
     $("#rcAgain").addEventListener("click", () => openScene(cur.id, total));
-    $("#rcLonger").addEventListener("click", () => openScene(cur.id, 10));
+    const longer = $("#rcLonger");
+    if (longer) longer.addEventListener("click", () => openScene(cur.id, 10));
     $("#rcOther").addEventListener("click", () => { closeScene(); window.App.switchView("scenes"); });
 
     App.Store.practice("scene", cur.title + "（完成）", pct, 30);
