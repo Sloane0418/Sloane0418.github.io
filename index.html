@@ -2,84 +2,193 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sloane Speaking Lab — Shadowing &amp; Role-play</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SpeakLab · Spoken English for trade fairs</title>
+<meta name="description" content="Daily shadowing and AI role-play for export sales: word glosses, sentence drills, speech scoring, 66 photo lessons.">
+<meta name="theme-color" content="#F5F3EE">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="SpeakLab">
+<meta property="og:title" content="SpeakLab · Spoken English for trade fairs">
+<meta property="og:description" content="Daily shadowing and AI role-play for export sales.">
 <link rel="stylesheet" href="assets/css/style.css">
 <link rel="stylesheet" href="assets/css/extra.css">
 <link rel="stylesheet" href="assets/css/library.css">
 <link rel="stylesheet" href="assets/css/fixes.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎙️</text></svg>">
 </head>
 <body>
+<header class="topbar">
+  <div class="wrap topbar-inner">
+    <a class="brand" href="#" onclick="return false;">
+      <span class="brand-mark">SL</span>
+      <span class="brand-text">
+        <strong>SpeakLab</strong>
+        <em>Spoken English for export sales</em>
+      </span>
+    </a>
 
-<header class="top">
-  <div class="wrap">
-    <div class="brand">
-      <span class="logo">S</span>
-      <div>
-        <p class="eyebrow">Sloane Speaking Lab</p>
-        <h1>Speak it until it is yours</h1>
-      </div>
-    </div>
     <nav class="tabs" id="tabs">
-      <button class="tab active" data-view="shadowing" data-zh="跟读练习">Shadowing</button>
-      <button class="tab" data-view="scenes" data-zh="情景对话训练">Role-play</button>
-      <button class="tab" data-view="records" data-zh="我的学习记录">My records</button>
+      <button class="tab active" data-view="news">Shadowing</button>
+      <button class="tab" data-view="scenes">Role-play</button>
+      <button class="tab" data-view="me">My records</button>
     </nav>
+
+    <div class="today" id="todayChip" title="Minutes spoken today">
+      <span class="dot"></span><span id="todayMin">0 / 15</span><small>min</small>
+    </div>
   </div>
 </header>
 
 <main class="wrap">
 
-  <section id="view-shadowing" class="view active">
-    <p class="eyebrow" data-zh="新闻跟读">News shadowing</p>
-    <h2 class="sec-title" data-zh="一篇原文，一天一遍">One piece a day, full text</h2>
-    <div id="hero"></div>
-    <div id="studio" class="card studio hidden">
-      <button id="studioBack" class="ghost">← Back</button>
-      <h3 id="artTitle"></h3>
-      <div class="studio-body">
-        <ol id="sentences"></ol>
+  <!-- ============ Shadowing ============ -->
+  <section class="view" id="view-news">
+    <div class="news-layout">
+      <aside class="news-side">
+        <p class="side-label" id="newsMeta">Today's set</p>
+        <div class="nchips" id="newsChips"></div>
+        <button class="btn ghost small shuffle" id="btnShuffle">Shuffle</button>
+        <div class="article-list" id="articleList"></div>
+        <div class="side-note">
+          <strong>How to train</strong>
+          <p>Tap a word for its gloss, tap a sentence to hear it. Hit 🎤 to read one line and get a score plus the words you missed.</p>
+        </div>
+      </aside>
+
+      <article class="reader" id="reader">
+        <header class="reader-head">
+          <p class="kicker" id="artKicker"></p>
+          <h1 id="artTitle"></h1>
+          <div class="art-meta">
+            <span id="artSource"></span>
+            <a id="artLink" target="_blank" rel="noopener">Source ↗</a>
+            <span class="level" id="artLevel"></span>
+          </div>
+          <p class="art-tip" id="artTip"></p>
+        </header>
+
+        <div class="reader-toolbar">
+          <div class="tool-group">
+            <label for="rate">Speed</label>
+            <select id="rate">
+              <option value="0.7">0.7× slow</option>
+              <option value="0.85">0.85×</option>
+              <option value="1" selected>1.0× normal</option>
+              <option value="1.15">1.15× fast</option>
+            </select>
+          </div>
+          <button class="btn ghost" id="btnPlayAll">▶ Read all</button>
+          <button class="btn ghost" id="btnResetScore">Clear scores</button>
+          <span class="tool-hint">Speech recognition works in Chrome / Edge</span>
+        </div>
+
+        <div class="sentences" id="sentences"></div>
+        <p class="reader-foot">1000–1200 words a day, rotated across a dozen industries and twenty-odd countries: automotive, chips and AI, shipping, retail, energy, manufacturing, pharma, agriculture, aviation, macro trade. Texts are adapted from public reporting and used for speaking practice only.</p>
+      </article>
+    </div>
+  </section>
+
+  <!-- ============ Role-play ============ -->
+  <section class="view hidden" id="view-scenes">
+    <div class="library">
+      <aside class="cat-rail" id="catRail"></aside>
+
+      <div class="lib-main">
+        <div class="lib-top">
+          <div>
+            <h2>AI role-play</h2>
+            <p>Every lesson is written to one bar: IELTS / TOEFL 5.5–6.5, enough to finish the conversation at a booth, a hotel desk or a shop counter. I speak first, you answer in English. Run it at its written length or at 5 / 10 / 15 rounds — the extra rounds are open talk on that same topic, and after the first pass I ask the same ground from a sharper angle instead of repeating the question.</p>
+          </div>
+          <div class="lib-tools">
+            <input id="sceneSearch" type="search" placeholder="Search a lesson or topic" autocomplete="off">
+          </div>
+        </div>
+
+        <div class="daily-card" id="dailyCard"></div>
+        <div class="lib-list" id="libList"></div>
+        <p class="grid-foot">66 lessons, one standard: 41 trade show, 17 daily life, 4 business, 4 travel — all with photo covers. You can also build a custom lesson from your own product and wording; I play the buyer and test you line by line. Score under 60 and Recent recommends a more basic lesson in the same field.</p>
       </div>
     </div>
   </section>
 
-  <section id="view-scenes" class="view">
-    <p class="eyebrow" data-zh="情景对话训练">Role-play studio</p>
-    <h2 class="sec-title" data-zh="挑一个真实会发生的场景">Pick a scene you will actually meet</h2>
-    <p class="sec-sub" data-zh="五到十五轮，先听对方说，再用中文意思组织自己的英文。第一遍走完我会用更狠的角度再问一遍。">
-      Five to fifteen rounds. You hear them first, then answer in your own words.
-      After the first pass, I ask the same ground from a sharper angle so it never turns into recital.
-    </p>
-    <div id="coverRow" class="cover-row"></div>
-    <div class="row-tools">
-      <input id="sceneSearch" class="search" placeholder="Search a scene…" data-zh="搜索场景">
-      <div class="len-row" id="lenRow"></div>
+  <!-- ============ My records ============ -->
+  <section class="view hidden" id="view-me">
+    <div class="section-head">
+      <div>
+        <h2>My records</h2>
+        <p>Everything stays in this browser. Nothing is uploaded.</p>
+      </div>
+      <button class="btn ghost" id="btnClearAll">Clear all</button>
     </div>
-    <div class="chips" id="chips"></div>
-    <div id="sceneList" class="scene-grid"></div>
-  </section>
 
-  <section id="view-records" class="view">
-    <p class="eyebrow" data-zh="我的学习记录">My records</p>
-    <h2 class="sec-title" data-zh="练习过的场景和影子跟读">Scenes you have run, news you have shadowed</h2>
-    <div id="recRecent"></div>
-    <div id="recStats" class="card"></div>
-  </section>
+    <div class="stat-row">
+      <div class="stat"><span class="stat-num" id="stDays">0</span><span class="stat-label">Day streak</span></div>
+      <div class="stat"><span class="stat-num" id="stSent">0</span><span class="stat-label">Sentences read</span></div>
+      <div class="stat"><span class="stat-num" id="stAvg">—</span><span class="stat-label">Average score</span></div>
+      <div class="stat"><span class="stat-num" id="stMin">0</span><span class="stat-label">Minutes total</span></div>
+    </div>
 
+    <div class="two-col">
+      <div class="panel">
+        <h3>Glossary <small id="vocabCount"></small></h3>
+        <div id="vocabList" class="vocab"></div>
+      </div>
+      <div class="panel">
+        <h3>Recent practice</h3>
+        <div id="historyList" class="history"></div>
+      </div>
+    </div>
+  </section>
 </main>
 
-<div id="popover" class="pop hidden">
-  <div class="pop-row">
-    <b id="popWord"></b><span id="popIpa"></span><span id="popPos"></span>
-  </div>
-  <p id="popEn" class="pop-en"></p>
-  <p id="popCn" class="pop-cn"></p>
-  <div class="pop-btns">
-    <button data-a="say" data-zh="点一下读单词">🔊 Say it</button>
-    <button data-a="slow" data-zh="慢速再读一次">🐢 Slow</button>
-    <button data-a="save" data-zh="收进我的词本">☆ Save</button>
+<!-- word popover -->
+<div class="popover hidden" id="popover">
+  <div class="pop-head"><strong id="popWord"></strong><span class="ipa" id="popIpa"></span><span class="pos" id="popPos"></span></div>
+  <p class="pop-en" id="popEn"></p>
+  <div class="pop-actions">
+    <button data-a="say">🔊 Say it</button>
+    <button data-a="slow">🐢 Slow</button>
+    <button data-a="save">☆ Save</button>
   </div>
 </div>
+
+<!-- studio -->
+<div class="studio hidden" id="studio">
+  <div class="studio-inner">
+    <header class="studio-head">
+      <button class="btn ghost small" id="studioBack">← Exit</button>
+      <div class="studio-title">
+        <strong id="stSceneName"></strong>
+        <span id="stSceneSub"></span>
+      </div>
+      <div class="studio-progress"><span id="stStep">1 / 5</span><div class="pbar"><i id="stBar"></i></div></div>
+    </header>
+
+    <div class="studio-body">
+      <div class="goal-card">
+        <span class="goal-label">Goal</span>
+        <p id="stGoal"></p>
+        <div class="goal-bank" id="stBank"></div>
+      </div>
+
+      <div class="chat" id="chat"></div>
+
+      <div class="reply-area" id="replyArea">
+        <p class="reply-label">Pick a line, or write your own</p>
+        <div class="options" id="options"></div>
+        <div class="free-row">
+          <input id="freeInput" type="text" placeholder="Type your own English line…" autocomplete="off">
+          <button class="btn ghost small" id="btnMicFree" title="Voice input">🎤</button>
+          <button class="btn solid small" id="btnSendFree">Send</button>
+        </div>
+      </div>
+
+      <div class="recap hidden" id="recap"></div>
+    </div>
+  </div>
+</div>
+
+<div class="toast hidden" id="toast"></div>
 
 <script src="assets/js/data-news.js"></script>
 <script src="assets/js/data-news-2.js"></script>
