@@ -58,3 +58,66 @@
   .cv{width:54px;height:54px;font-size:22px}
   .lc-go{display:none}
 }
+
+/* ===== 真实照片封面 ===== */
+.lib-card .cv.has-photo{width:94px;height:64px;border-radius:11px;background:#EFECE5}
+.cv.has-photo img{width:100%;height:100%;object-fit:cover;display:block}
+.cv.has-photo .cv-emoji{display:none}
+.cv .cv-emoji{line-height:1;font-size:26px}
+.cv.has-photo b{background:rgba(12,20,18,.62)}
+.lc-del{position:absolute;top:5px;right:5px;width:20px;height:20px;border-radius:50%;border:0;background:rgba(12,20,18,.62);color:#fff;font-size:13px;line-height:1;cursor:pointer;display:grid;place-items:center;padding:0}
+.lc-del:hover{background:#C25B3F}
+.lib-card.is-custom{border-style:dashed;border-color:#CFE0D9}
+.lib-card.is-custom .cv{background:linear-gradient(135deg,#E4F1EB,#C7E0D5)}
+
+/* ===== 新建自定义课卡片 ===== */
+.new-card{justify-content:center;border-style:dashed;border-color:#BBD5CB;background:#FAFCFB}
+.new-card:hover{border-color:#0F6E5F;background:#F5FAF8}
+.new-card .nc-inner{text-align:center;padding:4px 0}
+.new-card .nc-inner span{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:#E4F1EB;color:#0F6E5F;font-size:17px;font-weight:600;margin-bottom:5px}
+.new-card .nc-inner strong{display:block;font-size:14.5px;color:#14453C}
+.new-card .nc-inner p{margin:3px 0 0;font-size:12px;color:#8A9095}
+
+/* ===== 浮动「自定义课」按钮 ===== */
+.fab-custom{position:fixed;right:22px;bottom:26px;z-index:55;display:flex;align-items:center;gap:6px;padding:11px 17px;border-radius:999px;border:0;background:#0F6E5F;color:#fff;font-size:13.5px;font-weight:600;cursor:pointer;box-shadow:0 10px 26px rgba(15,110,95,.3);font-family:inherit;transition:.18s}
+.fab-custom:hover{background:#0C5A4E;transform:translateY(-1px)}
+.fab-custom span{font-size:16px;line-height:1}
+
+/* ===== 新闻索引 chips ===== */
+.nchips{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0 7px}
+.nchip{padding:3px 9px;border-radius:999px;border:1px solid #E5E1D8;background:#fff;font-size:11.5px;color:#5C6367;cursor:pointer;font-family:inherit;transition:.15s}
+.nchip:hover{border-color:#CFE3DD}
+.nchip.active{background:#0F6E5F;border-color:#0F6E5F;color:#fff}
+.btn.shuffle{margin-bottom:9px}
+
+/* ===== 创建自定义课弹窗 ===== */
+.cmodal{position:fixed;inset:0;z-index:90;background:rgba(14,28,25,.46);display:grid;place-items:center;padding:16px}
+.cmodal.hidden{display:none}
+.cmodal-card{width:min(540px,100%);max-height:90vh;overflow:auto;background:#fff;border-radius:18px;padding:18px 20px 20px;box-shadow:0 22px 60px rgba(0,0,0,.24)}
+.cmodal-card header{display:flex;align-items:center;justify-content:space-between}
+.cmodal-card header strong{font-size:16px}
+.cmodal-card .cx{border:0;background:none;font-size:22px;line-height:1;color:#8A9095;cursor:pointer;padding:0 2px}
+.cmodal-sub{margin:6px 0 12px;font-size:12.5px;color:#7A8085;line-height:1.55}
+.cmodal-card label{display:block;margin-top:11px;font-size:12.5px;color:#5C6367}
+.cmodal-card input,.cmodal-card textarea{width:100%;margin-top:5px;padding:9px 11px;border:1px solid #E5E1D8;border-radius:10px;font-family:inherit;font-size:13.5px;color:#1C2226;outline:none;resize:vertical;background:#FCFCFB}
+.cmodal-card input:focus,.cmodal-card textarea:focus{border-color:#0F6E5F;box-shadow:0 0 0 3px rgba(15,110,95,.08);background:#fff}
+.cmodal-hint{margin:8px 0 0;font-size:11.5px;color:#9AA0A3}
+.cmodal-actions{display:flex;justify-content:flex-end;gap:9px;margin-top:16px}
+
+/* ===== 自定义课结果 ===== */
+.cres{display:flex;gap:16px;align-items:flex-start;background:#fff;border:1px solid #EAE6DD;border-radius:14px;padding:14px;margin-top:14px}
+.cres-body{flex:1;min-width:0}
+.cres-body p{margin:0;font-size:13px;color:#5C6367}
+.cpoints{list-style:none;margin:9px 0 0;padding:0;display:flex;flex-direction:column;gap:7px}
+.cpoint{font-size:12.5px;color:#5C6367}
+.cpoint b{font-weight:600;color:#1C2226}
+.cpoint.ok b{color:#2E7D4F}
+.cpoint.no b{color:#C25B3F}
+.cpoint i{display:block;margin-top:2px;font-style:normal;color:#8A9095;padding-left:14px}
+.cres-actions{display:flex;gap:8px;margin-top:12px}
+
+@media(max-width:860px){
+  .lib-card .cv.has-photo{width:76px;height:56px}
+  .fab-custom{right:14px;bottom:18px;padding:10px 14px;font-size:12.5px}
+  .cres{flex-direction:column;gap:10px}
+}
