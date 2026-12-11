@@ -12,6 +12,7 @@
 <meta property="og:description" content="新闻跟读 + AI 情景对话：单词释义、单句发音、语音评分与发音纠正。">
 <link rel="stylesheet" href="assets/css/style.css">
 <link rel="stylesheet" href="assets/css/extra.css">
+<link rel="stylesheet" href="assets/css/library.css">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎙️</text></svg>">
 </head>
 <body>
@@ -88,19 +89,26 @@
 
   <!-- ============ 情景训练 ============ -->
   <section class="view hidden" id="view-scenes">
-    <div class="section-head">
-      <div>
-        <h2>AI 情景训练</h2>
-        <p>选一个场景，我先开口，你用英文接。每句话都给三种说法和地道度点评。</p>
-      </div>
-      <div class="chips" id="sceneFilter">
-        <button class="chip active" data-f="all">全部</button>
-        <button class="chip" data-f="商务">商务</button>
-        <button class="chip" data-f="日常">日常</button>
+    <div class="library">
+      <aside class="cat-rail" id="catRail"></aside>
+
+      <div class="lib-main">
+        <div class="lib-top">
+          <div>
+            <h2>AI 情景训练</h2>
+            <p>选一个场景，我先开口，你用英文接；每句都给三种说法和地道度点评。</p>
+          </div>
+          <div class="lib-tools">
+            <div class="chips" id="levelChips"></div>
+            <input id="sceneSearch" type="search" placeholder="搜索场景 / 话题" autocomplete="off">
+          </div>
+        </div>
+
+        <div class="daily-card" id="dailyCard"></div>
+        <div class="lib-list" id="libList"></div>
+        <p class="grid-foot">课程围绕韩系车全车件出口设计，覆盖展会、报价、议价、跟进、投诉、日常与差旅。</p>
       </div>
     </div>
-    <div class="scene-grid" id="sceneGrid"></div>
-    <p class="grid-foot">场景脚本围绕韩系车全车件出口设计，覆盖展会、报价、议价、跟进、投诉与差旅。</p>
   </section>
 
   <!-- ============ 我的记录 ============ -->
@@ -186,6 +194,8 @@
 <script src="assets/js/data-news.js"></script>
 <script src="assets/js/data-dict.js"></script>
 <script src="assets/js/data-scenes.js"></script>
+<script src="assets/js/data-scenes-b.js"></script>
+<script src="assets/js/data-scenes-c.js"></script>
 <script src="assets/js/speech.js"></script>
 <script src="assets/js/app.js"></script>
 <script src="assets/js/scene.js"></script>
