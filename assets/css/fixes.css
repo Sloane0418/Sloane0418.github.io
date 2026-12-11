@@ -32,3 +32,10 @@
 /* English copy needs a wider search field */
 #sceneSearch{width:212px}
 @media(max-width:640px){#sceneSearch{width:100%}}
+
+/* Daily pick: let the English line wrap instead of cutting off */
+.daily-card p{white-space:normal;overflow:visible;text-overflow:clip}
+@media(max-width:640px){
+  .daily-card{align-items:flex-start}
+  .daily-card p{line-height:1.45;margin-top:2px}
+}
