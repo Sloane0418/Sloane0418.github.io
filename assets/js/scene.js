@@ -451,7 +451,7 @@
     }, 220);
   }
 
-  function scoreFree(text) {
+  function scoreFree(text, isOpen) {
     const t = " " + text.toLowerCase() + " ";
     const words = text.trim().split(/\s+/).filter(Boolean).length;
     const used = [];
@@ -460,8 +460,13 @@
       if (key && t.indexOf(key) >= 0 && used.indexOf(b) < 0) used.push(b);
     });
     let sc = 1;
-    if (words >= 10) sc++;
-    if (used.length >= 1) sc++;
+    if (words >= 8) sc++;
+    if (isOpen) {
+      const linkers = /\b(because|so|since|but|although|if|usually|actually|depends|to be honest)\b/i;
+      if (words >= 14 || linkers.test(text)) sc++;
+    } else if (used.length >= 1) {
+      sc++;
+    }
     return { sc: Math.min(3, sc), words: words, used: used };
   }
 
@@ -500,17 +505,17 @@
     userBubble(text, "");
     input.value = "";
 
-    const r = scoreFree(text);
+    const r = scoreFree(text, true);
     picked.push(r.sc);
     App.Store.practice("scene", cur.title, null, 40);
 
     const hitTxt = r.used.length
-      ? "带到了要点：" + r.used.slice(0, 3).join("、")
-      : "这轮没用上本课关键词，下次塞一个进去，对方更好接话";
+      ? "用上了本课词语：" + r.used.slice(0, 3).join("、")
+      : "可以再用一个本课词，对方更好接话";
     const tipTxt = r.sc >= 3
       ? "说全了：有内容、有理由，句子也够长。"
       : r.sc === 2
-        ? "意思到了，再补一句原因或一个数字，就更站得住。"
+        ? "意思到了，再补一句原因（because…）或一个具体例子。"
         : "太短了，容易被反问。至少给「是什么 + 为什么」两句。";
     tips.push({ tip: "开放对话：" + tipTxt, en: text, score: r.sc });
     noteBubble("<b>" + (r.sc >= 3 ? "回应得很自然" : r.sc === 2 ? "能听懂，可以再具体" : "对方会想再确认一遍") + "：</b>" +
