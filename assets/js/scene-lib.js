@@ -41,6 +41,9 @@
     meeting: "work", colleague: "work", interview: "work", presentation: "work"
   };
 
+  /* 偏“难”的课：谈条件、谈价格、处理事故，推荐基础课时排到后面 */
+  const ADV = { distributor: 1, competitor: 1, pricerise: 1, annual: 1, credit: 1, lc: 1, complaint: 1, delay: 1, inspection: 1, dinner: 1, techsupport: 1 };
+
   const CATS = [
     { id: "all", name: "全部课程" }, { id: "mine", name: "我的AI课" },
     { id: "trade", name: "外贸展会" }, { id: "work", name: "职场商务" },
@@ -196,7 +199,8 @@
         words += String(o.en || "").split(/\s+/).filter(Boolean).length; n++;
       });
     });
-    return (it.rounds || 0) * 30 + (n ? Math.round((words / n) * 5) : 60);
+    const base = (it.rounds || 0) * 30 + (n ? Math.round((words / n) * 5) : 60);
+    return base + (ADV[it.id] ? 200 : 0);
   }
 
   /* 同子领域里挑最基础的一门；没有同域的就退到同分类 */
