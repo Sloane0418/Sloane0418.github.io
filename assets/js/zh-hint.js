@@ -215,12 +215,13 @@
     if (!el) { hide(); return; }
     if (el.closest("#sentences") || el.closest(".popover")) { hide(); return; }
 
+    /* capture phase: read the label before this same click changes it ("Read all" -> "Stop") */
     const data = lookup(norm(el.innerText || el.textContent));
     if (!data) { hide(); return; }
     if (data.en + data.cn === lastKey && tip.classList.contains("on")) { hide(); lastKey = ""; return; }
     lastKey = data.en + data.cn;
     show(el, data);
-  }, false);
+  }, true);
 
   document.addEventListener("keydown", function (e) { if (e.key === "Escape") hide(); });
   window.addEventListener("scroll", hide, { passive: true });
