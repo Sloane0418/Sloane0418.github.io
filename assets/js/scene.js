@@ -1,4 +1,4 @@
-/* 情景训练：场景库（分类 / 难度 / 搜索 / 我的AI课）+ 对话引擎 */
+/* 情景训练：场景库 + 对话引擎 */
 (function () {
   "use strict";
 
@@ -7,7 +7,6 @@
   const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   const COVERS = window.COVERS || {};
 
-  /* ---------- 场景库元信息（分类 / 难度 / 封面） ---------- */
   const LIB = {
     booth: { cat: "trade", level: "A2", cv: 1 },
     quote: { cat: "trade", level: "B1", cv: 2 },
@@ -58,7 +57,6 @@
     };
   });
 
-  /* ---------- 状态 ---------- */
   let cat = "all";
   let lvl = "all";
   let q = "";
@@ -69,7 +67,6 @@
   let busy = false;
   let asr = null;
 
-  /* ---------- 本地练习次数 ---------- */
   function counts() {
     const m = {};
     const h = (window.App && App.Store && App.Store.data.history) || [];
@@ -119,11 +116,10 @@
     return ITEMS.filter((it) => inCat(it) && (lvl === "all" || it.level === lvl) && matched(it));
   }
 
-  /* ---------- 左侧分类 ---------- */
   function renderRail() {
     const html = CATS.map((c) => {
       let n;
-      if (c.id === "all") n = ITEMS.length + customs().length;
+      if (c.id === "all") n = ITEMS.length;
       else if (c.id === "recent") n = recentItems().length;
       else if (c.id === "mine") n = customs().length;
       else n = ITEMS.filter((i) => i.cat === c.id).length;
@@ -132,30 +128,37 @@
     $("#catRail").innerHTML = html;
   }
 
-  /* ---------- 难度筛选 ---------- */
   function renderChips() {
+    const box = $("#levelChips");
+    if (cat === "mine") {
+      box.innerHTML = "";
+      box.style.display = "none";
+      return;
+    }
+    box.style.display = "";
     const pool = ITEMS.filter(inCat);
     const defs = [{ id: "all", name: "全部难度" }, { id: "A1", name: "A1 入门" }, { id: "A2", name: "A2 初级" }, { id: "B1", name: "B1 中级" }];
-    $("#levelChips").innerHTML = defs.map((d) => {
+    box.innerHTML = defs.map((d) => {
       const n = d.id === "all" ? pool.length : pool.filter((i) => i.level === d.id).length;
       return '<button class="chip' + (lvl === d.id ? " active" : "") + '" data-lvl="' + d.id + '">' + esc(d.name) + (n ? "" : " · 0") + "</button>";
     }).join("");
   }
 
-  /* ---------- 每日一练 ---------- */
   function renderDaily() {
+    const card = $("#dailyCard");
+    if (cat === "mine") { card.style.display = "none"; return; }
+    card.style.display = "";
     const pool = ITEMS.filter((i) => i.cat === "trade" && i.level !== "B1");
     const pool2 = pool.length ? pool : ITEMS;
     const idx = Math.floor(Date.now() / 86400000) % pool2.length;
     const it = pool2[idx];
-    $("#dailyCard").innerHTML =
+    card.innerHTML =
       '<div class="dc-left"><span class="dc-tag">每日一练</span>' +
       '<strong>' + it.icon + " " + esc(it.title) + '</strong>' +
       '<p>' + esc(it.sub) + " · " + it.rounds + " 轮 · 约 " + it.min + ' 分钟</p></div>' +
       '<button class="btn solid small" data-daily="' + it.id + '">开始 →</button>';
   }
 
-  /* ---------- 场景列表 ---------- */
   function cardHTML(it) {
     const cm = counts();
     const n = cm[it.title] || 0;
@@ -177,14 +180,11 @@
 
   function renderList() {
     const box = $("#libList");
-    if (cat === "mine" || cat === "all") {
+    if (cat === "mine") {
       const mine = customs().filter(matched);
-      if (cat === "mine") {
-        const rest = mine.map(cardHTML).join("");
-        box.innerHTML = '<div class="lib-card new-card" id="newCustomCard"><div class="nc-inner"><span>＋</span><strong>创建自定义课</strong><p>把你的产品、报价、话术写成要点，我来扮客户考你。</p></div></div>' + rest +
-          (mine.length ? "" : '<p class="empty">还没有自定义课。点上面的卡片，两分钟就能建一门。</p>');
-        return;
-      }
+      box.innerHTML = '<div class="lib-card new-card" id="newCustomCard"><div class="nc-inner"><span>＋</span><strong>创建自定义课</strong><p>把你的产品、报价、话术写成要点，我来扮客户考你。</p></div></div>' + mine.map(cardHTML).join("") +
+        (mine.length ? "" : '<p class="empty">还没有自定义课。点上面的卡片，两分钟就能建一门。</p>');
+      return;
     }
     const list = filtered();
     if (!list.length) {
@@ -205,6 +205,7 @@
     const b = e.target.closest("button[data-cat]");
     if (!b) return;
     cat = b.dataset.cat;
+    lvl = "all";
     renderAll();
   });
 
@@ -237,7 +238,6 @@
     else openScene(id);
   });
 
-  /* 封面加载失败时退回渐变色块 */
   document.addEventListener("error", (e) => {
     const t = e.target;
     if (t && t.tagName === "IMG" && t.parentNode && t.parentNode.classList.contains("has-photo")) {
@@ -371,7 +371,6 @@
     }, 220);
   }
 
-  /* ---------- 自由回答 ---------- */
   function sendFree() {
     if (busy || !cur) return;
     const input = $("#freeInput");
@@ -413,7 +412,6 @@
     setTimeout(() => btn.classList.remove("rec"), 8000);
   });
 
-  /* ---------- 复盘 ---------- */
   function finish() {
     $("#replyArea").classList.add("hidden");
     $("#stStep").textContent = cur.order.length + " / " + cur.order.length;
@@ -445,7 +443,6 @@
     scrollChat();
   }
 
-  /* ---------- 中英对照开关 ---------- */
   const head = $(".studio-head");
   const toggle = document.createElement("button");
   toggle.className = "btn ghost small";
@@ -457,7 +454,6 @@
   });
   head.insertBefore(toggle, $(".studio-progress"));
 
-  /* ---------- 浮动新建按钮 ---------- */
   const fab = document.createElement("button");
   fab.className = "fab-custom";
   fab.innerHTML = "<span>＋</span>自定义课";
