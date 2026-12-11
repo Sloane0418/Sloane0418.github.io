@@ -24,15 +24,55 @@
     travel: ["If I were you, I'd …", "It's worth …", "The easiest way is …"]
   };
   const REACT = {
-    3: "That's clear — I've got what I need.",
-    2: "Okay, I follow you. Could you give me one example?",
-    1: "Sorry, I didn't quite catch that. Could you say it again, a bit slower?"
+    3: ["That's clear — I've got what I need.", "很清楚，我要的信息都有了。"],
+    2: ["Okay, I follow you. Could you give me one example?", "好的，我明白。能给我一个例子吗？"],
+    1: ["Sorry, I didn't quite catch that. Could you say it again, a bit slower?", "抱歉没听清，你能慢一点再说一遍吗？"]
   };
   const FB = {
     3: "Natural — that is how a buyer would actually say it.",
     2: "Understandable. Tighten it with a number or a reason.",
     1: "Too short — the buyer will have to ask again."
   };
+
+  const EYE = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" ' +
+    'stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">' +
+    '<path d="M1.6 12S5.6 5.2 12 5.2 22.4 12 22.4 12 18.4 18.8 12 18.8 1.6 12 1.6 12z"/>' +
+    '<circle cx="12" cy="12" r="3.1"/><path class="slash" d="M4 20L20 4"/></svg>';
+
+  /* Speak lines one after another: two bubbles in quick succession must not cut each other. */
+  const say = (function () {
+    const q = [];
+    let running = false;
+    let guard = null;
+    function next() {
+      if (!q.length) { running = false; return; }
+      const job = q.shift();
+      running = true;
+      let done = false;
+      const wait = Math.max(1600, job.text.length * 88 + 800);
+      const finish = () => {
+        if (done) return;
+        done = true;
+        clearTimeout(guard);
+        setTimeout(next, 130);
+      };
+      guard = setTimeout(() => { try { Speech.cancel(); } catch (e) {} finish(); }, wait);
+      Speech.speak(job.text, { rate: job.rate || 0.92, onEnd: finish });
+    }
+    return {
+      push(text, rate) {
+        const t = String(text || "").trim();
+        if (!t) return;
+        q.push({ text: t, rate: rate });
+        if (!running) next();
+      },
+      clear() {
+        q.length = 0;
+        clearTimeout(guard);
+        running = false;
+      }
+    };
+  })();
 
   let cur = null;
   let plan = [];
@@ -42,6 +82,38 @@
   let tips = [];
   let busy = false;
   let asr = null;
+
+  /* ---------- local styles for the bubble eyes, the draft card, the feedback block ---------- */
+  const style = document.createElement("style");
+  style.textContent = [
+    ".msg .bubble .en.masked{filter:blur(5px);user-select:none}",
+    ".msg .bubble .en.masked:hover{filter:blur(4px)}",
+    ".msg .bubble .actions{display:flex;gap:6px;margin-top:9px;align-items:center}",
+    ".msg .bubble .actions .icon-btn{width:28px;height:28px;border-radius:8px}",
+    ".msg .bubble .actions .icon-btn .slash{display:none}",
+    ".msg .bubble .actions .icon-btn.masked .slash{display:block}",
+    ".msg .bubble .actions .icon-btn.on{background:#0F6E5F;border-color:#0F6E5F;color:#fff}",
+    ".msg .bubble .cn{display:none}",
+    ".msg .bubble .cn.show{display:block}",
+    ".say-wrap{margin-top:10px;border-top:1px dashed var(--line);padding-top:12px}",
+    ".mic-big{width:100%;justify-content:center;gap:8px;padding:13px 16px;font-size:14.5px;border-radius:12px}",
+    ".mic-big.rec{background:var(--warm);border-color:var(--warm);animation:pulse 1.2s infinite}",
+    ".say-hint{font-size:12px;color:var(--muted);margin:8px 2px 0;line-height:1.55}",
+    ".draft{margin-top:10px;border:1px solid var(--line);background:#FBF9F4;border-radius:12px;padding:12px 14px}",
+    ".draft.hidden{display:none}",
+    ".draft .d-label{font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:#8A8578;margin-bottom:6px}",
+    ".draft .d-text{font-size:15.5px;line-height:1.6;color:var(--ink);min-height:22px}",
+    ".draft .d-actions{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}",
+    ".msg.fb{align-self:stretch;max-width:100%}",
+    ".msg.fb .bubble{width:100%;background:#FFFDF6;border:1px dashed #E3DCC8}",
+    ".msg.fb .fb-h{font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:#8A8578;margin:10px 0 3px}",
+    ".msg.fb .fb-h:first-child{margin-top:0}",
+    ".msg.fb .fb-v{font-size:14px;line-height:1.6;color:#1E293B}",
+    ".msg.fb .fb-fix{color:#0F6E5F;font-weight:600}",
+    ".msg.fb .fb-ok{font-size:13px;color:#6B7280}",
+    "@keyframes pulse{0%,100%{opacity:1}50%{opacity:.72}}"
+  ].join("");
+  document.head.appendChild(style);
 
   const lenRow = document.createElement("div");
   lenRow.className = "len-row";
@@ -97,6 +169,7 @@
     $("#recap").innerHTML = "";
     $("#replyArea").classList.remove("hidden");
     $("#freeInput").value = "";
+    hideDraft();
     $("#studio").classList.remove("hidden");
     document.body.style.overflow = "hidden";
     renderLen();
@@ -107,9 +180,11 @@
   function closeScene() {
     $("#studio").classList.add("hidden");
     document.body.style.overflow = "";
+    say.clear();
     Speech.cancel();
     if (asr && asr.abort) { try { asr.abort(); } catch (e) {} }
     asr = null;
+    stopMicUI();
     renderAll();
   }
 
@@ -128,16 +203,47 @@
     setTimeout(() => { body.scrollTop = body.scrollHeight; }, 60);
   }
 
-  function npcBubble(text) {
+  /* ---------- bubbles ---------- */
+
+  /* The customer's line starts blurred: tap the first eye to read it, the second to see Chinese.
+     Two consecutive lines are spoken in order (queued), never cutting each other off. */
+  function npcBubble(text, cn) {
     const div = document.createElement("div");
     div.className = "msg";
-    div.innerHTML = '<div class="avatar">🧑‍💼</div>' +
-      '<div class="bubble"><p class="en">' + esc(text) + "</p>" +
-      '<button class="play">🔊 Play again</button></div>';
-    $(".play", div).addEventListener("click", () => Speech.speak(text, { rate: 0.9 }));
+    div.innerHTML =
+      '<div class="avatar">🧑‍💼</div>' +
+      '<div class="bubble">' +
+        '<p class="en masked">' + esc(text) + "</p>" +
+        (cn ? '<p class="cn">' + esc(cn) + "</p>" : "") +
+        '<div class="actions">' +
+          '<button class="icon-btn masked" data-e="en" title="Show what I said">' + EYE + "</button>" +
+          (cn ? '<button class="icon-btn" data-e="cn" title="Show the Chinese meaning">' + EYE + "</button>" : "") +
+          '<button class="icon-btn" data-e="play" title="Play again">🔊</button>' +
+        "</div>" +
+      "</div>";
+    const en = $(".en", div);
+    const cnEl = $(".cn", div);
+
+    div.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-e]");
+      if (!b) return;
+      const what = b.dataset.e;
+      if (what === "play") { Speech.speak(text, { rate: 0.9 }); return; }
+      if (what === "en") {
+        const hidden = en.classList.toggle("masked");
+        b.classList.toggle("masked", hidden);
+        return;
+      }
+      if (what === "cn" && cnEl) {
+        const on = cnEl.classList.toggle("show");
+        b.classList.toggle("on", on);
+        if (on) { en.classList.remove("masked"); $('[data-e="en"]', div).classList.remove("masked"); }
+      }
+    });
+
     $("#chat").appendChild(div);
     scrollChat();
-    Speech.speak(text, { rate: 0.92 });
+    say.push(text, 0.92);
   }
 
   function userBubble(text) {
@@ -146,12 +252,33 @@
     div.innerHTML = '<div class="avatar">🙋</div><div class="bubble"><p class="en">' + esc(text) + "</p></div>";
     $("#chat").appendChild(div);
     scrollChat();
+    return div;
   }
 
   function noteBubble(html) {
     const div = document.createElement("div");
     div.className = "msg note";
     div.innerHTML = '<div class="bubble">' + html + "</div>";
+    $("#chat").appendChild(div);
+    scrollChat();
+  }
+
+  /* "Fixed" + "A better reply" under the answer you just gave. */
+  function feedbackBubble(said, fixed, better, extra, slot) {
+    const changed = fixed && fixed.toLowerCase() !== said.toLowerCase();
+    const div = document.createElement("div");
+    div.className = "msg fb";
+    const row = (h, v, cls) =>
+      "<p class='fb-h'>" + h + "</p><p class='fb-v " + (cls || "") + "'>" + esc(v) + "</p>";
+    div.innerHTML = '<div class="bubble">' +
+      row("You said", said) +
+      (changed ? row("Grammar, tidied", fixed, "fb-fix") : "<p class='fb-h'>Grammar</p><p class='fb-ok'>No obvious slip — the sentence holds up.</p>") +
+      (better && slot
+        ? "<p class='fb-h'>Build it like this</p><p class='fb-v fb-fix'>" + esc(better) + "</p>" +
+          "<p class='fb-v'>+ " + esc(slot) + "</p>"
+        : better ? row("A better reply here", better, "fb-fix") : "") +
+      (extra ? "<p class='fb-h'>Why</p><p class='fb-ok'>" + esc(extra) + "</p>" : "") +
+      "</div>";
     $("#chat").appendChild(div);
     scrollChat();
   }
@@ -168,7 +295,7 @@
     const node = cur.nodes[nodeId];
     if (!node) return finish();
     busy = false;
-    npcBubble(node.npc);
+    npcBubble(node.npc, node.cn);
 
     const box = $("#options");
     box.innerHTML = "";
@@ -202,11 +329,12 @@
     const pool = sceneQuestions(cur.id);
     const pair = pool[k % pool.length];
     if (k === 0) noteBubble("<b>Open talk.</b> The scripted part is over. From here I only ask about this lesson — answer in your own words.");
-    npcBubble(pair[0]);
+    npcBubble(pair[0], pair[1]);
 
     const frames = FRAMES[c] || FRAMES.daily;
     $("#options").innerHTML =
-      '<p class="open-hint">No options this round. Start with one of these:</p><div class="open-frames">' +
+      '<p class="open-hint">No options this round. Start with one of these (tap to drop it into your answer):</p>' +
+      '<div class="open-frames">' +
       frames.map((f) => '<button type="button" data-frame="' + esc(f) + '">' + esc(f) + "</button>").join("") +
       "</div>";
     $("#replyArea").classList.remove("hidden");
@@ -216,16 +344,53 @@
   $("#options").addEventListener("click", (e) => {
     const f = e.target.closest("[data-frame]");
     if (!f) return;
-    const input = $("#freeInput");
-    input.value = f.dataset.frame.replace(/\s*…$/, " ");
-    input.focus();
-    input.setSelectionRange(input.value.length, input.value.length);
+    const seed = f.dataset.frame.replace(/\s*…$/, " ");
+    showDraft(seed, true);
+    draftText.focus && draftText.focus();
   });
+
+  /* ---------- rules-based tidy-up (small, predictable set) ---------- */
+  const SINGULARS = {
+    information: 1, advice: 1, equipment: 1, staff: 1, people: 1, furniture: 1,
+    machinery: 1, knowledge: 1, feedback: 1, software: 1, hardware: 1, luggage: 1, data: 1
+  };
+
+  function polish(raw) {
+    let s = " " + String(raw || "").replace(/\s+/g, " ").trim() + " ";
+    if (!s.trim()) return "";
+
+    // standalone lowercase i
+    s = s.replace(/\bi\b/g, "I");
+    // a / an by the next letter
+    s = s.replace(/\ba\s+([aeiou])/gi, (m, v) => "an " + v);
+    s = s.replace(/\ban\s+([bcdfgjklmnpqrstvwxyz])/gi, (m, v) => "a " + v);
+    // agreement slips that come up a lot in reply drills
+    s = s.replace(/\b(am|is|are)\s+agree\b/gi, "agree");
+    s = s.replace(/\bdiscuss\s+about\b/gi, "discuss");
+    s = s.replace(/\breply\s+back\b/gi, "reply");
+    s = s.replace(/\bmore\s+(better|cheaper|easier|faster|bigger|smaller|higher|lower|shorter|longer)\b/gi, "$1");
+    s = s.replace(/\bcan\s?not\b/gi, "cannot");
+    s = s.replace(/\bhow\s+much\s+is\s+the\s+price\b/gi, "what is the price");
+    s = s.replace(/\bprice\s+is\s+(expensive|cheap)\b/gi, (m, w) => "price is " + (w.toLowerCase() === "expensive" ? "high" : "low"));
+    s = s.replace(/\bI\s+very\s+(like|need|want)\b/gi, "I really $1");
+    s = s.replace(/\bthe\s+same\s+like\b/gi, "the same as");
+    s = s.replace(/\baccording\s+to\s+my\s+opinion\b/gi, "in my opinion");
+    // uncountable plurals
+    s = s.replace(/\b(informations|advices|equipments|staffs|furnitures|machineries|knowledges|feedbacks|softwares|luggages|peoples)\b/gi,
+      (m) => { const k = m.toLowerCase().replace(/s$/, ""); return SINGULARS[k] ? k : m; });
+    // tidy spaces before punctuation, then capitalise and finish the sentence
+    s = s.replace(/\s+([,.!?;:])/g, "$1").replace(/\s+/g, " ").trim();
+    s = s.replace(/^([a-z])/, (m) => m.toUpperCase());
+    if (!/[.!?]$/.test(s)) s += ".";
+    return s;
+  }
 
   function choose(o) {
     if (busy) return;
     busy = true;
+    say.clear();
     Speech.cancel();
+    hideDraft();
     userBubble(o.en);
     picked.push(o.score || 1);
     $("#options").innerHTML = "";
@@ -233,7 +398,7 @@
 
     setTimeout(() => {
       const sc = o.score || 1;
-      if (o.reaction) npcBubble(o.reaction);
+      if (o.reaction) npcBubble(o.reaction, o.reactionCn);
       tips.push({ tip: FB[sc], en: o.en, score: sc });
       noteBubble("<b>" + (sc >= 3 ? "Good" : sc === 2 ? "Workable" : "Weak") + ":</b> " + esc(FB[sc]));
       step++;
@@ -260,81 +425,176 @@
     return { sc: Math.min(3, sc), words: words, used: used };
   }
 
-  function sendFree() {
-    if (busy || !cur) return;
-    const input = $("#freeInput");
-    const text = input.value.trim();
-    if (!text) { input.focus(); return; }
+  /* One answer path for typed seeds and voice: nothing is sent until the user confirms. */
+  function submit(text) {
+    const body = String(text || "").trim();
+    if (busy || !cur || !body) return;
     const item = plan[step];
-    if (item && item.type === "open") return sendOpen(text, input);
+    if (item && item.type === "open") return submitOpen(body);
 
     const node = cur.nodes[item ? item.id : cur.order[step]];
     const best = node ? node.options.slice().sort((a, b) => b.score - a.score)[0] : null;
+    const fixed = polish(body);
+    const r = scoreFree(body, false);
+    const why = r.sc >= 3
+      ? "Complete: a buyer could reply straight away."
+      : r.sc === 2
+        ? "The point is there — add one detail: a number, a spec, or a timeframe."
+        : "Short, so the buyer has to ask again. Two sentences is enough.";
 
     busy = true;
+    say.clear();
     Speech.cancel();
-    userBubble(text);
-    input.value = "";
-    picked.push(best ? best.score : 2);
+    hideDraft();
+    userBubble(body);
     App.Store.practice("scene", cur.title, null, 40);
+    picked.push(r.sc);
+
+    feedbackBubble(body, fixed, best ? best.en : "", why);
+    // the customer reads your answer back in a native voice before reacting
+    say.push(fixed || body, 0.95);
+
+    tips.push({ tip: why, en: (best && best.en) || body, score: r.sc });
 
     setTimeout(() => {
-      if (best) {
-        noteBubble("<b>One way to say it:</b> " + esc(best.en));
-        tips.push({ tip: FB[best.score || 1], en: best.en, score: best.score || 1 });
-        if (best.reaction) setTimeout(() => npcBubble(best.reaction), 500);
-      }
+      if (best && best.reaction) npcBubble(best.reaction, best.reactionCn);
       step++;
-      setTimeout(() => renderTurn(), 900);
-    }, 200);
+      setTimeout(() => renderTurn(), 1200);
+    }, 1500);
   }
 
-  function sendOpen(text, input) {
+  function submitOpen(text) {
     busy = true;
+    say.clear();
     Speech.cancel();
+    hideDraft();
     userBubble(text);
-    input.value = "";
 
     const r = scoreFree(text, true);
     picked.push(r.sc);
     App.Store.practice("scene", cur.title, null, 40);
 
-    const hitTxt = r.used.length
-      ? "You used: " + r.used.slice(0, 3).join(", ")
-      : "Try one word from this lesson — it helps me answer";
-    const tipTxt = r.sc >= 3
-      ? "Complete: content, a reason, and enough length."
+    const c = catOf(cur.id);
+    const frames = FRAMES[c] || FRAMES.daily;
+    const bank = (cur.bank || [])[0] || "";
+    const model = frames[0];
+
+    const fixed = polish(text);
+    const why = r.sc >= 3
+      ? "Complete: what, a reason, and enough length for me to answer."
       : r.sc === 2
-        ? "The idea is there. Add a reason (because…) or one example."
-        : "Too short — it invites a follow-up question. Give me what and why.";
-    tips.push({ tip: "Open talk: " + tipTxt, en: text, score: r.sc });
-    noteBubble("<b>" + (r.sc >= 3 ? "Sounded natural" : r.sc === 2 ? "Clear enough, go deeper" : "I would ask again") + ":</b> " +
-      esc(tipTxt) + ' <span style="opacity:.8">(' + esc(hitTxt) + ")</span>");
+        ? "The idea is there — add a reason (because…) or one concrete number."
+        : "Too short, so I have to ask again. Give me what and why.";
+    feedbackBubble(text, fixed, model, why, bank || "your own example");
+    say.push(fixed || text, 0.95);
+
+    tips.push({ tip: "Open talk: " + why, en: text, score: r.sc });
 
     setTimeout(() => {
-      npcBubble(REACT[r.sc]);
+      const rc = REACT[r.sc];
+      npcBubble(rc[0], rc[1]);
       step++;
-      setTimeout(() => renderTurn(), 800);
-    }, 220);
+      setTimeout(() => renderTurn(), 900);
+    }, 1500);
   }
 
-  $("#btnSendFree").addEventListener("click", sendFree);
-  $("#freeInput").addEventListener("keydown", (e) => { if (e.key === "Enter") sendFree(); });
+  /* ---------- voice-only reply box ---------- */
+  const input = $("#freeInput");
+  const sendBtn = $("#btnSendFree");
+  const micBtn = $("#btnMicFree");
+  const label = $(".reply-label");
 
-  $("#btnMicFree").addEventListener("click", () => {
+  if (input) input.style.display = "none";
+  if (sendBtn) sendBtn.style.display = "none";
+  if (label) label.textContent = "Pick a line, or say your own";
+
+  const wrap = document.createElement("div");
+  wrap.className = "say-wrap";
+  wrap.innerHTML =
+    '<button class="btn solid mic-big" id="bigMic">🎤 Tap and speak your answer</button>' +
+    '<p class="say-hint">Speak, then pause. Nothing is sent until you tap “Use this answer”.</p>' +
+    '<div class="draft hidden" id="draft">' +
+      '<p class="d-label">What I heard</p>' +
+      '<p class="d-text" id="draftText" contenteditable="true" spellcheck="false"></p>' +
+      '<div class="d-actions">' +
+        '<button class="btn solid small" id="draftUse">Use this answer</button>' +
+        '<button class="btn ghost small" id="draftAgain">Say it again</button>' +
+        '<button class="btn ghost small" id="draftClear">Clear</button>' +
+      "</div>" +
+    "</div>";
+  const freeRow = $(".free-row");
+  if (freeRow) freeRow.parentNode.insertBefore(wrap, freeRow);
+  else $("#replyArea").appendChild(wrap);
+
+  const bigMic = $("#bigMic");
+  const draft = $("#draft");
+  const draftText = $("#draftText");
+
+  function hideDraft() { if (draft) draft.classList.add("hidden"); }
+
+  function showDraft(text, keepSeed) {
+    if (!draft) return;
+    draftText.textContent = text || "";
+    draft.classList.remove("hidden");
+    if (!keepSeed) draftText.focus();
+  }
+
+  function stopMicUI() {
+    const b = $("#bigMic");
+    if (!b) return;
+    b.classList.remove("rec");
+    b.textContent = "🎤 Tap and speak your answer";
+  }
+
+  function startMic() {
     if (!Speech.supported()) { App.toast("Speech recognition is not available here — use Chrome or Edge."); return; }
-    const btn = $("#btnMicFree");
-    btn.classList.add("rec");
+    if (asr) { if (asr.stop) asr.stop(); return; }
+    say.clear();
     Speech.cancel();
+    bigMic.classList.add("rec");
+    bigMic.textContent = "🎤 Listening… tap again when you finish";
+    showDraft("", true);
     asr = Speech.listen({
-      onInterim: (t) => { $("#freeInput").value = t; },
-      onFinal: (t) => { $("#freeInput").value = t; btn.classList.remove("rec"); }
+      onInterim: (t) => { if (draftText) draftText.textContent = t || ""; },
+      onFinal: (t) => {
+        asr = null;
+        stopMicUI();
+        if (!t || !t.trim()) {
+          hideDraft();
+          App.toast("Nothing came through — tap the mic and speak again.", 2600);
+          return;
+        }
+        showDraft(t, false);
+      },
+      onError: (e) => {
+        asr = null;
+        stopMicUI();
+        hideDraft();
+        if (e === "not-allowed" || e === "service-not-allowed") App.toast("Microphone blocked — allow it in the address bar.", 3000);
+        else if (e !== "no-speech") App.toast("Recognition failed (" + e + "). Try once more.", 2600);
+      }
     });
-    setTimeout(() => btn.classList.remove("rec"), 8000);
+  }
+
+  bigMic.addEventListener("click", startMic);
+
+  $("#draftUse").addEventListener("click", () => {
+    const t = (draftText.textContent || "").trim();
+    if (!t) { draftText.focus(); return; }
+    if (asr) { if (asr.stop) asr.stop(); }
+    submit(t);
+  });
+
+  $("#draftAgain").addEventListener("click", () => { hideDraft(); startMic(); });
+  $("#draftClear").addEventListener("click", () => { draftText.textContent = ""; draftText.focus(); });
+
+  draftText.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("#draftUse").click(); }
   });
 
   function finish() {
     $("#replyArea").classList.add("hidden");
+    hideDraft();
     $("#stStep").textContent = total + " / " + total;
     $("#stBar").style.width = "100%";
     const n = picked.length || 1;
