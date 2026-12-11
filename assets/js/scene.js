@@ -133,7 +133,9 @@
 
   function renderLen() {
     const base = cur.order.length;
-    const opts = [base, 5, 10].filter((v, i, a) => a.indexOf(v) === i).sort((a, b) => a - b);
+    /* shortest run is 5 rounds, then 10, then 15 */
+    const opts = [Math.max(5, base), 10, 15]
+      .filter((v, i, a) => a.indexOf(v) === i).sort((a, b) => a - b);
     lenRow.innerHTML = '<span>Rounds</span>' + opts.map((v) =>
       '<button data-len="' + v + '" class="' + (v === total ? "on" : "") + '">' + v +
       (v === base ? " · as written" : v > base ? " · + open talk" : "") + "</button>"
@@ -623,12 +625,15 @@
       '<p class="reply-label" style="margin-bottom:6px">Take these away</p>' +
       '<ul class="rlist">' + sendable.slice(0, 6).map((t) => "<li>" + esc(t.en) + "</li>").join("") + "</ul>" +
       '<div class="ractions"><button class="btn solid" id="rcAgain">Run it again</button>' +
-      (total < 10 ? '<button class="btn ghost" id="rcLonger">Go to 10 rounds</button>' : "") +
+      (total < 10 ? '<button class="btn ghost" id="rcTen">Go to 10 rounds</button>' : "") +
+      (total < 15 ? '<button class="btn ghost" id="rcFifteen">Go to 15 rounds</button>' : "") +
       '<button class="btn ghost" id="rcOther">Back to library</button></div>';
 
     $("#rcAgain").addEventListener("click", () => openScene(cur.id, total));
-    const longer = $("#rcLonger");
-    if (longer) longer.addEventListener("click", () => openScene(cur.id, 10));
+    const ten = $("#rcTen");
+    if (ten) ten.addEventListener("click", () => openScene(cur.id, 10));
+    const fifteen = $("#rcFifteen");
+    if (fifteen) fifteen.addEventListener("click", () => openScene(cur.id, 15));
     $("#rcOther").addEventListener("click", () => { closeScene(); window.App.switchView("scenes"); });
 
     const title = meta.title || cur.title;
