@@ -1,11 +1,16 @@
-/* 主逻辑：每日语料索引 / 新闻跟读 / 单词卡 / 单句评分 / 记录 */
+/* Core: daily news index / shadowing / word card / sentence scoring / records. English UI. */
 (function () {
   "use strict";
 
   const NEWS = window.NEWS || [];
   const DICT = window.DICT || {};
+  const TPN = window.TPN || {};
+  const RGN = window.RGN || {};
+  const NEN = window.NEN || {};
+  const SRC = window.NEWSSRC || "Compiled from public reports";
+  const tpEn = (x) => TPN[x] || x;
+  const rgEn = (x) => RGN[x] || x;
 
-  /* ================= 本地记录 ================= */
   const KEY = "speaklab.v1";
   const Store = {
     data: { days: {}, vocab: [], history: [] },
@@ -74,7 +79,6 @@
   };
   Store.load();
 
-  /* ================= 工具 ================= */
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
   const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -88,10 +92,8 @@
     toastTimer = setTimeout(() => el.classList.add("hidden"), ms || 2200);
   }
 
-  const state = { article: 0, rate: 1, playAll: false, recording: null, cn: false, filter: "today", shift: 0, rg: false };
+  const state = { article: 0, rate: 1, playAll: false, recording: null, filter: "today", shift: 0, rg: false };
 
-  /* ================= 每日语料 ================= */
-  /* 每天从语料池里往后取，累到 1000 词为止，不超过 1200 词 */
   const TARGET_MIN = 1000;
   const TARGET_MAX = 1200;
 
@@ -120,7 +122,6 @@
 
   function todayLabel() {
     const d = new Date();
-    const p = (n) => String(n).padStart(2, "0");
     return (d.getMonth() + 1) + "/" + d.getDate();
   }
 
@@ -141,18 +142,18 @@
       if (tps.indexOf(a.tp) < 0) tps.push(a.tp);
       if (rgs.indexOf(a.rg) < 0) rgs.push(a.rg);
     });
-    let html = [{ id: "today", name: "今日" }, { id: "all", name: "全部" }].map((d) =>
+    let html = [{ id: "today", name: "Today" }, { id: "all", name: "All" }].map((d) =>
       '<button class="nchip' + (state.filter === d.id ? " active" : "") + '" data-f="' + esc(d.id) + '">' + esc(d.name) + "</button>"
     ).join("");
     html += tps.map((t) => (
-      '<button class="nchip' + (state.filter === "tp:" + t ? " active" : "") + '" data-f="tp:' + esc(t) + '">' + esc(t) + "</button>"
+      '<button class="nchip' + (state.filter === "tp:" + t ? " active" : "") + '" data-f="tp:' + esc(t) + '">' + esc(tpEn(t)) + "</button>"
     )).join("");
     if (state.rg) {
       html += rgs.map((r) => (
-        '<button class="nchip' + (state.filter === "rg:" + r ? " active" : "") + '" data-f="rg:' + esc(r) + '">' + esc(r) + "</button>"
+        '<button class="nchip' + (state.filter === "rg:" + r ? " active" : "") + '" data-f="rg:' + esc(r) + '">' + esc(rgEn(r)) + "</button>"
       )).join("");
     }
-    html += '<button class="nchip more' + (state.rg ? " on" : "") + '" data-f="__rg">' + (state.rg ? "收起地区" : "按地区 ▾") + "</button>";
+    html += '<button class="nchip more' + (state.rg ? " on" : "") + '" data-f="__rg">' + (state.rg ? "Hide regions" : "By region ▾") + "</button>";
     const box = $("#newsChips");
     if (box) box.innerHTML = html;
   }
@@ -163,15 +164,14 @@
     const idx = currentIndices();
     const words = idx.reduce((n, i) => n + wordsOf(NEWS[i]), 0);
     if (state.filter === "today") {
-      meta.textContent = "今日语料 · " + idx.length + " 篇 · 约 " + words + " 词 · " + todayLabel();
+      meta.textContent = "Today · " + idx.length + (idx.length > 1 ? " articles" : " article") + " · about " + words + " words · " + todayLabel();
     } else {
-      meta.textContent = "筛选结果 · " + idx.length + " 篇 · 约 " + words + " 词";
+      meta.textContent = "Filtered · " + idx.length + (idx.length > 1 ? " articles" : " article") + " · about " + words + " words";
     }
     const sh = $("#btnShuffle");
     if (sh) sh.classList.toggle("hidden", state.filter !== "today");
   }
 
-  /* ================= 标签页 ================= */
   function switchView(name) {
     $$(".tab").forEach((t) => t.classList.toggle("active", t.dataset.view === name));
     $$(".view").forEach((v) => v.classList.toggle("hidden", v.id !== "view-" + name));
@@ -184,7 +184,6 @@
     if (b) switchView(b.dataset.view);
   });
 
-  /* ================= 分词与渲染 ================= */
   const WORD_RE = /[A-Za-z0-9][A-Za-z0-9'\-]*/g;
 
   function dictLookup(raw) {
@@ -244,7 +243,6 @@
     return { html, spans };
   }
 
-  /* ================= 单词浮层 ================= */
   const pop = $("#popover");
   let popKey = null;
 
@@ -257,20 +255,18 @@
     if (hit) {
       $("#popIpa").textContent = hit[0] || "";
       $("#popPos").textContent = hit[1] || "";
-      $("#popCn").textContent = hit[2] || "";
       $("#popEn").textContent = hit[3] || "";
       $("#popIpa").style.display = hit[0] ? "" : "none";
       $("#popPos").style.display = hit[1] ? "" : "none";
     } else {
       $("#popIpa").textContent = "";
       $("#popPos").textContent = "";
-      $("#popCn").textContent = "词典里还没有这个词";
-      $("#popEn").textContent = "可以点 🔊 听发音，或先记下它出现的整句。";
+      $("#popEn").textContent = "Not in the glossary yet. Tap the speaker to hear it, and keep the sentence in mind.";
       $("#popIpa").style.display = "none";
       $("#popPos").style.display = "none";
     }
     const btnSave = $('[data-a="save"]', pop);
-    btnSave.textContent = Store.vocabHas(key) ? "★ 已收藏" : "☆ 收藏";
+    btnSave.textContent = Store.vocabHas(key) ? "★ Saved" : "☆ Save";
     btnSave.classList.toggle("saved", Store.vocabHas(key));
 
     pop.classList.remove("hidden");
@@ -295,11 +291,11 @@
     if (b.dataset.a === "say") Speech.speak(word, { rate: 0.95 });
     if (b.dataset.a === "slow") Speech.speak(word, { rate: 0.55 });
     if (b.dataset.a === "save") {
-      if (Store.vocabHas(popKey)) { Store.vocabRemove(popKey); b.textContent = "☆ 收藏"; b.classList.remove("saved"); toast("已从生词本移除"); }
+      if (Store.vocabHas(popKey)) { Store.vocabRemove(popKey); b.textContent = "☆ Save"; b.classList.remove("saved"); toast("Removed from glossary"); }
       else {
         const hit = DICT[popKey] || ["", "", "", ""];
-        Store.vocabAdd({ word: popKey, surface: word, ipa: hit[0], pos: hit[1], cn: hit[2], en: hit[3] });
-        b.textContent = "★ 已收藏"; b.classList.add("saved"); toast("已加入生词本");
+        Store.vocabAdd({ word: popKey, surface: word, ipa: hit[0], pos: hit[1], en: hit[3] });
+        b.textContent = "★ Saved"; b.classList.add("saved"); toast("Added to glossary");
       }
     }
   });
@@ -309,17 +305,15 @@
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") { closePop(); Speech.cancel(); } });
   window.addEventListener("scroll", () => { if (!pop.classList.contains("hidden")) closePop(); }, { passive: true });
 
-  /* ================= 文章列表 ================= */
   function renderList() {
     const idx = currentIndices();
-    if (!idx.length) { $("#articleList").innerHTML = '<p class="empty">这个索引下还没有文章。</p>'; return; }
+    if (!idx.length) { $("#articleList").innerHTML = '<p class="empty">No articles under this filter.</p>'; return; }
     if (idx.indexOf(state.article) < 0) state.article = idx[0];
     $("#articleList").innerHTML = idx.map((i) => {
       const a = NEWS[i];
       return '<button class="art-item' + (i === state.article ? " active" : "") + '" data-i="' + i + '">' +
-        '<span class="i-tag">' + esc(a.tp) + " · " + esc(a.rg) + " · " + esc(a.lv) + "</span>" +
-        '<span class="i-title">' + esc(a.t) + "</span>" +
-        '<span class="i-cn">' + esc(a.tn) + "</span></button>";
+        '<span class="i-tag">' + esc(tpEn(a.tp)) + " · " + esc(rgEn(a.rg)) + " · " + esc(a.lv) + "</span>" +
+        '<span class="i-title">' + esc(a.t) + "</span></button>";
     }).join("");
   }
 
@@ -328,7 +322,7 @@
     if (!b) return;
     state.playAll = false;
     $("#btnPlayAll").classList.remove("on");
-    $("#btnPlayAll").textContent = "▶ 整篇连播";
+    $("#btnPlayAll").textContent = "▶ Read all";
     Speech.cancel();
     state.article = Number(b.dataset.i);
     renderList();
@@ -359,22 +353,20 @@
     renderMeta();
     renderList();
     renderArticle();
-    toast("已换一批：今日语料重新抽取");
+    toast("New batch: today's set was redrawn");
   });
 
-  /* ================= 正文渲染 ================= */
   function renderArticle() {
     const a = NEWS[state.article];
     if (!a) return;
-    $("#artKicker").textContent = (a.tp + " · " + a.rg + " · " + a.lv + " · " + a.s.length + " 句").toUpperCase();
+    $("#artKicker").textContent = (tpEn(a.tp) + " · " + rgEn(a.rg) + " · " + a.lv + " · " + a.s.length + " sentences").toUpperCase();
     $("#artTitle").textContent = a.t;
-    $("#artTitleCn").textContent = a.tn;
-    $("#artSource").textContent = a.src || "综合公开报道";
+    $("#artSource").textContent = SRC;
     const link = $("#artLink");
     if (link) link.style.display = a.url ? "" : "none";
     if (a.url && link) link.href = a.url;
     $("#artLevel").textContent = a.lv;
-    $("#artTip").textContent = "重点：" + (a.tip || "");
+    $("#artTip").textContent = NEN[a.id] ? "Focus: " + NEN[a.id] : "";
 
     const box = $("#sentences");
     box.innerHTML = a.s.map((row, i) => {
@@ -383,11 +375,10 @@
         '<div class="sent" data-i="' + i + '">' +
         '<span class="num">' + (i + 1) + "</span>" +
         '<p class="en">' + r.html + "</p>" +
-        '<p class="cn">' + esc(row[1]) + "</p>" +
         '<div class="sent-actions">' +
-        '<button class="icon-btn" data-act="play" title="朗读（常速）">▶</button>' +
-        '<button class="icon-btn" data-act="slow" title="慢速朗读">🐢</button>' +
-        '<button class="icon-btn" data-act="rec" title="跟读评分">🎤</button>' +
+        '<button class="icon-btn" data-act="play" title="Read at normal speed">▶</button>' +
+        '<button class="icon-btn" data-act="slow" title="Read slowly">🐢</button>' +
+        '<button class="icon-btn" data-act="rec" title="Score my reading">🎤</button>' +
         "</div></div>"
       );
     }).join("");
@@ -395,7 +386,6 @@
     $$(".sent", box).forEach((el) => { el._spans = null; });
   }
 
-  /* ================= 播放与高亮 ================= */
   let playingIdx = -1;
 
   function spansOf(sentEl, i) {
@@ -435,7 +425,7 @@
         if (state.playAll && playingIdx === i) {
           const next = i + 1;
           if (next < NEWS[state.article].s.length) setTimeout(() => playSentence(next), 380);
-          else { state.playAll = false; $("#btnPlayAll").classList.remove("on"); $("#btnPlayAll").textContent = "▶ 整篇连播"; }
+          else { state.playAll = false; $("#btnPlayAll").classList.remove("on"); $("#btnPlayAll").textContent = "▶ Read all"; }
         }
       }
     });
@@ -445,27 +435,20 @@
     const btn = $("#btnPlayAll");
     if (state.playAll) {
       state.playAll = false; Speech.cancel(); clearHighlight();
-      btn.classList.remove("on"); btn.textContent = "▶ 整篇连播";
+      btn.classList.remove("on"); btn.textContent = "▶ Read all";
       return;
     }
     state.playAll = true;
-    btn.classList.add("on"); btn.textContent = "⏸ 停止连播";
+    btn.classList.add("on"); btn.textContent = "⏸ Stop";
     playSentence(0);
   });
 
   $("#rate").addEventListener("change", (e) => { state.rate = Number(e.target.value); });
-  $("#btnCn").addEventListener("click", () => {
-    state.cn = !state.cn;
-    document.body.classList.toggle("show-cn", state.cn);
-    $("#btnCn").classList.toggle("on", state.cn);
-    $("#btnCn").textContent = state.cn ? "译文 显示" : "译文 隐藏";
-  });
   $("#btnResetScore").addEventListener("click", () => {
     $$(".score").forEach((s) => s.remove());
-    toast("已清除本页评分");
+    toast("Scores cleared on this page");
   });
 
-  /* ================= 单句跟读评分 ================= */
   function ringClass(score) {
     if (score >= 80) return "";
     if (score >= 55) return "mid";
@@ -487,13 +470,13 @@
     div.innerHTML =
       '<div class="ring ' + ringClass(result.score) + '" style="--p:' + result.score + '"><span>' + result.score + "</span></div>" +
       '<div class="score-body">' +
-      '<p class="heard"><b>识别到：</b>' + (spoken ? esc(spoken) : "（没听到声音，靠近麦克风再试一次）") + "</p>" +
+      '<p class="heard"><b>Heard:</b> ' + (spoken ? esc(spoken) : "(no sound — try again closer to the mic)") + "</p>" +
       (result.missing.length
-        ? '<div class="miss-line"><b>这 ' + result.missing.length + ' 个词没读准或漏读：</b><div class="wordchips">' + missChips + "</div></div>"
-        : '<p class="perfect">✦ 全部命中，节奏也对上了，继续保持。</p>') +
+        ? '<div class="miss-line"><b>' + result.missing.length + ' words missed or unclear:</b><div class="wordchips">' + missChips + "</div></div>"
+        : '<p class="perfect">✦ Every word landed. Keep that pace.</p>') +
       '<div class="score-actions">' +
-      '<button class="btn small" data-a="retry">🎤 再读一次</button>' +
-      '<button class="btn small" data-a="demo">🐢 听示范</button>' +
+      '<button class="btn small" data-a="retry">🎤 Read again</button>' +
+      '<button class="btn small" data-a="demo">🐢 Hear the model</button>' +
       "</div></div>";
     sentEl.appendChild(div);
 
@@ -513,7 +496,7 @@
     const sentEl = $('.sent[data-i="' + i + '"]');
     if (!sentEl) return;
     if (!window.Speech.supported()) {
-      toast("这个浏览器不支持语音识别，建议用 Chrome 或 Edge");
+      toast("Speech recognition is not available here — use Chrome or Edge.");
       return;
     }
     if (state.recording) { state.recording.abort && state.recording.abort(); }
@@ -522,7 +505,7 @@
     btn.classList.add("rec");
     const tip = document.createElement("div");
     tip.className = "score";
-    tip.innerHTML = '<div class="ring" style="--p:0"><span>🎙</span></div><div class="score-body"><p class="heard"><b>正在听…</b>请把整句读出来</p><p class="heard" id="liveTxt" style="color:var(--muted)"></p></div>';
+    tip.innerHTML = '<div class="ring" style="--p:0"><span>🎙</span></div><div class="score-body"><p class="heard"><b>Listening…</b> read the whole sentence</p><p class="heard" id="liveTxt" style="color:var(--muted)"></p></div>';
     const old = $(".score", sentEl);
     if (old) old.remove();
     sentEl.appendChild(tip);
@@ -544,7 +527,7 @@
           const b = document.createElement("button");
           b.className = "btn small";
           b.dataset.a = "mine";
-          b.textContent = "▶ 我的";
+          b.textContent = "▶ My take";
           b.addEventListener("click", (ev) => { ev.stopPropagation(); new Audio(url).play(); });
           actions.appendChild(b);
         };
@@ -566,10 +549,10 @@
         state.recording = null;
         stopMedia();
         tip.remove();
-        if (err === "not-allowed" || err === "service-not-allowed") toast("需要麦克风权限：请在地址栏允许麦克风后重试", 3200);
-        else if (err === "no-speech") toast("没听到声音，点 🎤 再来一次");
-        else if (err === "unsupported") toast("这个浏览器不支持语音识别，建议用 Chrome 或 Edge");
-        else toast("识别失败（" + err + "），请再试一次");
+        if (err === "not-allowed" || err === "service-not-allowed") toast("Microphone blocked — allow it in the address bar and retry.", 3200);
+        else if (err === "no-speech") toast("No sound caught — tap 🎤 and try again.");
+        else if (err === "unsupported") toast("Speech recognition is not available here — use Chrome or Edge.");
+        else toast("Recognition failed (" + err + "). Try once more.");
       }
     });
   }
@@ -592,7 +575,6 @@
     playSentence(i, false);
   });
 
-  /* ================= 今日进度 & 记录页 ================= */
   function refreshToday() {
     const d = Store.day();
     const mins = Math.floor(d.seconds / 60);
@@ -609,27 +591,27 @@
     $("#stMin").textContent = s.minutes;
 
     const vocab = Store.data.vocab;
-    $("#vocabCount").textContent = vocab.length ? vocab.length + " 个" : "";
+    $("#vocabCount").textContent = vocab.length ? "(" + vocab.length + ")" : "";
     $("#vocabList").innerHTML = vocab.length
       ? vocab.map((v) => (
         '<div class="vrow" data-w="' + esc(v.word) + '">' +
         "<b>" + esc(v.surface || v.word) + "</b>" +
         '<span class="v-ipa">' + esc(v.ipa || "") + "</span>" +
-        '<span class="v-cn">' + esc(v.cn || "") + "</span>" +
-        '<button class="v-del" title="移除">×</button></div>'
+        '<span class="v-cn">' + esc(v.en || "") + "</span>" +
+        '<button class="v-del" title="Remove">×</button></div>'
       )).join("")
-      : '<p class="empty">还没有收藏的词。阅读时点单词，选「☆ 收藏」。</p>';
+      : '<p class="empty">No words saved yet. Tap any word while reading, then pick ☆ Save.</p>';
 
     const hist = Store.data.history.slice(0, 24);
     $("#historyList").innerHTML = hist.length
       ? hist.map((h) => {
         const d = new Date(h.t);
         const t = (d.getMonth() + 1) + "/" + d.getDate() + " " + String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
-        const label = h.type === "scene" ? "情景 · " + h.label : h.type === "custom" ? "自定义 · " + h.label : h.label;
+        const label = h.type === "scene" ? "Scene · " + h.label : h.type === "custom" ? "Custom · " + h.label : h.label;
         return '<div class="hrow"><time>' + t + '</time><div class="h-main">' + esc(label) + "</div>" +
           (typeof h.score === "number" ? '<span class="h-score">' + h.score + "</span>" : "") + "</div>";
       }).join("")
-      : '<p class="empty">还没有练习记录。去「新闻跟读」读第一句吧。</p>';
+      : '<p class="empty">No practice yet. Open Shadowing and read the first sentence.</p>';
   }
 
   $("#vocabList").addEventListener("click", (e) => {
@@ -640,14 +622,13 @@
   });
 
   $("#btnClearAll").addEventListener("click", () => {
-    if (!confirm("清空所有练习记录和生词本？此操作不可撤销。")) return;
+    if (!confirm("Clear all practice records and the glossary? This cannot be undone.")) return;
     localStorage.removeItem(KEY);
     Store.data = { days: {}, vocab: [], history: [] };
     refreshToday(); renderMe();
-    toast("已清空");
+    toast("Cleared");
   });
 
-  /* ================= 启动 ================= */
   const App = {
     switchView, refreshToday, renderMe, Store, toast, state,
     dailySet, wordsOf
@@ -661,6 +642,6 @@
   refreshToday();
   renderMe();
   if (!window.Speech.supported()) {
-    setTimeout(() => toast("建议用 Chrome / Edge 打开，才能用语音识别评分", 4200), 900);
+    setTimeout(() => toast("Open this in Chrome or Edge to use speech scoring.", 4200), 900);
   }
 })();
