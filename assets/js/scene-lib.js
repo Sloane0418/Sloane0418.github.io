@@ -24,7 +24,6 @@
     interview: { cat: "work", cv: 6 }, presentation: { cat: "work", cv: 7 }
   };
 
-  /* Sub-fields, used to suggest a more basic lesson in the same area. */
   const DOM = {
     booth: "booth", invite: "booth", meetup: "booth", lead: "booth", follow: "booth", space: "booth",
     quote: "price", price: "price", pricerise: "price", competitor: "price", moq: "price",
@@ -42,7 +41,6 @@
     meeting: "work", colleague: "work", interview: "work", presentation: "work"
   };
 
-  /* Heavier lessons: negotiation, price fights, incidents. Push them down when suggesting basics. */
   const ADV = { distributor: 1, competitor: 1, pricerise: 1, annual: 1, credit: 1, lc: 1, complaint: 1, delay: 1, inspection: 1, dinner: 1, techsupport: 1 };
 
   const CATS = [
@@ -170,7 +168,7 @@
     const it = pool2[idx];
     card.innerHTML =
       '<div class="dc-left"><span class="dc-tag">Daily pick</span>' +
-      '<strong>' + it.icon + " " + esc(it.title) + '</strong>' +
+      '<strong>' + esc(it.title) + '</strong>' +
       '<p>' + esc(it.sub) + " · " + it.rounds + " rounds as written, 5 or 10 available · about " + it.min + ' min</p></div>' +
       '<button class="btn solid small" data-daily="' + it.id + '">Start →</button>';
   }
@@ -186,7 +184,7 @@
       '<div class="lib-card' + (it.custom ? " is-custom" : "") + '" data-id="' + it.id + '"' + (it.custom ? ' data-custom="1"' : "") + ">" +
       '<div class="cv cv' + it.cv + (photo ? " has-photo" : "") + '">' +
       (photo ? '<img src="' + esc(it.cover) + '" alt="" loading="lazy">' : "") +
-      '<span class="cv-emoji">' + it.icon + "</span>" +
+      (photo ? "" : '<span class="cv-emoji">' + it.icon + "</span>") +
       (it.custom ? '<button class="lc-del" data-del="' + it.id + '" title="Delete">×</button>' : "") +
       "</div>" +
       '<div class="lc-body"><h3>' + esc(it.title) + (it.custom ? '<i class="pill">Custom</i>' : '<i class="pill">' + it.rounds + ' rounds</i>') + badge + "</h3>" +
