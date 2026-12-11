@@ -1,4 +1,5 @@
-/* 情景训练：场景库 + 对话引擎 */
+/* 情景训练：场景库 + 对话引擎
+   全部课程统一按雅思/托福 5.5–6.5 “能和外国人顺畅交流”的口语水平写，不再分难度档。 */
 (function () {
   "use strict";
 
@@ -7,30 +8,45 @@
   const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   const COVERS = window.COVERS || {};
 
+  /* 只用来定分类与封面色块，level 不再展示 */
   const LIB = {
-    booth: { cat: "trade", level: "A2", cv: 1 },
-    quote: { cat: "trade", level: "B1", cv: 2 },
-    price: { cat: "trade", level: "B1", cv: 3 },
-    follow: { cat: "trade", level: "B1", cv: 4 },
-    factory: { cat: "trade", level: "B1", cv: 5 },
-    complaint: { cat: "trade", level: "B1", cv: 6 },
-    invite: { cat: "trade", level: "A2", cv: 7 },
-    sample: { cat: "trade", level: "B1", cv: 8 },
-    payment: { cat: "trade", level: "B1", cv: 1 },
-    shipping: { cat: "trade", level: "A2", cv: 2 },
-    catalog: { cat: "trade", level: "A2", cv: 3 },
-    reorder: { cat: "trade", level: "B1", cv: 4 },
-    smalltalk: { cat: "daily", level: "A2", cv: 5 },
-    restaurant: { cat: "daily", level: "A1", cv: 6 },
-    shopping: { cat: "daily", level: "A2", cv: 7 },
-    taxi: { cat: "travel", level: "A2", cv: 8 },
-    travel: { cat: "travel", level: "A1", cv: 1 },
-    customs: { cat: "travel", level: "A2", cv: 2 },
-    wayfinding: { cat: "travel", level: "A1", cv: 3 },
-    meeting: { cat: "work", level: "B1", cv: 4 },
-    colleague: { cat: "work", level: "A2", cv: 5 },
-    interview: { cat: "work", level: "A2", cv: 6 },
-    presentation: { cat: "work", level: "B1", cv: 7 }
+    booth: { cat: "trade", cv: 1 },
+    quote: { cat: "trade", cv: 2 },
+    price: { cat: "trade", cv: 3 },
+    follow: { cat: "trade", cv: 4 },
+    factory: { cat: "trade", cv: 5 },
+    complaint: { cat: "trade", cv: 6 },
+    invite: { cat: "trade", cv: 7 },
+    sample: { cat: "trade", cv: 8 },
+    payment: { cat: "trade", cv: 1 },
+    shipping: { cat: "trade", cv: 2 },
+    catalog: { cat: "trade", cv: 3 },
+    reorder: { cat: "trade", cv: 4 },
+    smalltalk: { cat: "daily", cv: 5 },
+    restaurant: { cat: "daily", cv: 6 },
+    shopping: { cat: "daily", cv: 7 },
+    coffee: { cat: "daily", cv: 2 },
+    barber: { cat: "daily", cv: 4 },
+    doctor: { cat: "daily", cv: 6 },
+    gym: { cat: "daily", cv: 8 },
+    rent: { cat: "daily", cv: 1 },
+    parcel: { cat: "daily", cv: 3 },
+    bank: { cat: "daily", cv: 5 },
+    sim: { cat: "daily", cv: 7 },
+    neighbor: { cat: "daily", cv: 2 },
+    weekend: { cat: "daily", cv: 4 },
+    grocery: { cat: "daily", cv: 6 },
+    cinema: { cat: "daily", cv: 8 },
+    pet: { cat: "daily", cv: 1 },
+    sports: { cat: "daily", cv: 3 },
+    taxi: { cat: "travel", cv: 8 },
+    travel: { cat: "travel", cv: 1 },
+    customs: { cat: "travel", cv: 2 },
+    wayfinding: { cat: "travel", cv: 3 },
+    meeting: { cat: "work", cv: 4 },
+    colleague: { cat: "work", cv: 5 },
+    interview: { cat: "work", cv: 6 },
+    presentation: { cat: "work", cv: 7 }
   };
 
   const CATS = [
@@ -43,14 +59,18 @@
     { id: "recent", name: "最近学过" }
   ];
 
-  const RAW = [].concat(window.SCENARIOS || [], window.SCENARIOS_B || [], window.SCENARIOS_C || [], window.SCENARIOS_D || [], window.SCENARIOS_E || []);
+  const RAW = [].concat(
+    window.SCENARIOS || [], window.SCENARIOS_B || [], window.SCENARIOS_C || [],
+    window.SCENARIOS_D || [], window.SCENARIOS_E || [],
+    window.SCENARIOS_F || [], window.SCENARIOS_G || []
+  );
   const BY_ID = {};
   RAW.forEach((s) => { BY_ID[s.id] = s; });
 
   const ITEMS = RAW.map((s, i) => {
-    const m = LIB[s.id] || s._meta || { cat: "trade", level: "A2", cv: (i % 8) + 1 };
+    const m = LIB[s.id] || s._meta || { cat: "trade" };
     return {
-      id: s.id, s: s, cat: m.cat, level: m.level, cv: m.cv || ((i % 8) + 1),
+      id: s.id, s: s, cat: m.cat, cv: m.cv || ((i % 8) + 1),
       title: s.title, sub: s.subtitle, icon: s.icon || "🧩",
       rounds: (s.order || []).length, min: s.minutes, scene: s.scene,
       cover: COVERS[s.id] || ""
@@ -58,7 +78,6 @@
   });
 
   let cat = "all";
-  let lvl = "all";
   let q = "";
   let cur = null;
   let step = 0;
@@ -94,7 +113,7 @@
     return (window.Custom ? Custom.all() : []).map((c) => ({
       id: c.id, custom: true, title: c.name,
       sub: c.who + " · " + c.points.length + " 个要点",
-      icon: "✍️", level: "DIY", cover: "", cat: "mine",
+      icon: "✍️", cover: "", cat: "mine",
       rounds: 1, min: 2, scene: "自定义 · 话术自查"
     }));
   }
@@ -113,7 +132,7 @@
   }
 
   function filtered() {
-    return ITEMS.filter((it) => inCat(it) && (lvl === "all" || it.level === lvl) && matched(it));
+    return ITEMS.filter((it) => inCat(it) && matched(it));
   }
 
   function renderRail() {
@@ -128,27 +147,11 @@
     $("#catRail").innerHTML = html;
   }
 
-  function renderChips() {
-    const box = $("#levelChips");
-    if (cat === "mine") {
-      box.innerHTML = "";
-      box.style.display = "none";
-      return;
-    }
-    box.style.display = "";
-    const pool = ITEMS.filter(inCat);
-    const defs = [{ id: "all", name: "全部难度" }, { id: "A1", name: "A1 入门" }, { id: "A2", name: "A2 初级" }, { id: "B1", name: "B1 中级" }];
-    box.innerHTML = defs.map((d) => {
-      const n = d.id === "all" ? pool.length : pool.filter((i) => i.level === d.id).length;
-      return '<button class="chip' + (lvl === d.id ? " active" : "") + '" data-lvl="' + d.id + '">' + esc(d.name) + (n ? "" : " · 0") + "</button>";
-    }).join("");
-  }
-
   function renderDaily() {
     const card = $("#dailyCard");
     if (cat === "mine") { card.style.display = "none"; return; }
     card.style.display = "";
-    const pool = ITEMS.filter((i) => i.cat === "trade" && i.level !== "B1");
+    const pool = ITEMS.filter((i) => i.cat === "trade");
     const pool2 = pool.length ? pool : ITEMS;
     const idx = Math.floor(Date.now() / 86400000) % pool2.length;
     const it = pool2[idx];
@@ -167,7 +170,7 @@
       '<div class="lib-card' + (it.custom ? " is-custom" : "") + '" data-id="' + it.id + '">' +
       '<div class="cv cv' + it.cv + (photo ? " has-photo" : "") + '">' +
       (photo ? '<img src="' + esc(it.cover) + '" alt="" loading="lazy">' : "") +
-      '<span class="cv-emoji">' + it.icon + "</span><b>" + esc(it.level) + "</b>" +
+      '<span class="cv-emoji">' + it.icon + "</span>" +
       (it.custom ? '<button class="lc-del" data-del="' + it.id + '" title="删除">×</button>' : "") +
       "</div>" +
       '<div class="lc-body"><h3>' + esc(it.title) + (it.custom ? '<i class="pill">自定义</i>' : '<i class="pill">' + it.rounds + ' 轮</i>') + "</h3>" +
@@ -196,7 +199,6 @@
 
   function renderAll() {
     renderRail();
-    renderChips();
     renderDaily();
     renderList();
   }
@@ -205,16 +207,7 @@
     const b = e.target.closest("button[data-cat]");
     if (!b) return;
     cat = b.dataset.cat;
-    lvl = "all";
     renderAll();
-  });
-
-  $("#levelChips").addEventListener("click", (e) => {
-    const b = e.target.closest("button[data-lvl]");
-    if (!b) return;
-    lvl = b.dataset.lvl;
-    renderChips();
-    renderList();
   });
 
   $("#sceneSearch").addEventListener("input", (e) => {
@@ -250,12 +243,10 @@
   function openScene(id) {
     const s = BY_ID[id];
     if (!s) return;
-    const meta = LIB[id] || s._meta || { level: "A2", cat: "trade" };
     cur = s;
-    cur._meta = meta;
     step = 0; picked = []; tips = []; busy = false;
     $("#stSceneName").textContent = (s.icon || "🧩") + " " + s.title;
-    $("#stSceneSub").textContent = s.scene + " · " + meta.level + " · " + s.order.length + " 轮";
+    $("#stSceneSub").textContent = s.scene + " · " + s.order.length + " 轮 · 约 " + s.minutes + " 分钟";
     $("#stGoal").textContent = s.goal;
     $("#stBank").innerHTML = s.bank.map((b) => "<span>" + esc(b) + "</span>").join("");
     $("#chat").innerHTML = "";
@@ -348,7 +339,7 @@
   function gradeLabel(sc) {
     if (sc >= 3) return "很地道";
     if (sc === 2) return "能用，但可以更准";
-    return "客户可能听不太懂";
+    return "对方可能听不太明白";
   }
 
   function choose(o) {
