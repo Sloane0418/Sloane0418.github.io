@@ -195,7 +195,7 @@
     const n = cm[it.title] || 0;
     const photo = it.cover && !it.custom;
     return (
-      '<div class="lib-card' + (it.custom ? " is-custom" : "") + '" data-id="' + it.id + '">' +
+      '<div class="lib-card' + (it.custom ? " is-custom" : "") + '" data-id="' + it.id + '"' + (it.custom ? ' data-custom="1"' : "") + ">" +
       '<div class="cv cv' + it.cv + (photo ? " has-photo" : "") + '">' +
       (photo ? '<img src="' + esc(it.cover) + '" alt="" loading="lazy">' : "") +
       '<span class="cv-emoji">' + it.icon + "</span>" +
@@ -245,7 +245,7 @@
     const card = e.target.closest(".lib-card");
     if (!card) return;
     const id = card.dataset.id;
-    if (id && id.indexOf("c") === 0 && window.Custom) Custom.open(id);
+    if (card.dataset.custom && window.Custom) Custom.open(id);
     else openScene(id);
   });
 
@@ -512,7 +512,7 @@
       : r.sc === 2
         ? "意思到了，再补一句原因或一个数字，就更站得住。"
         : "太短了，容易被反问。至少给「是什么 + 为什么」两句。";
-    tips.push({ tip: "开放对话：" + tipTxt, en: (cur.bank || []).slice(0, 2).join(" / "), score: r.sc });
+    tips.push({ tip: "开放对话：" + tipTxt, en: text, score: r.sc });
     noteBubble("<b>" + (r.sc >= 3 ? "回应得很自然" : r.sc === 2 ? "能听懂，可以再具体" : "对方会想再确认一遍") + "：</b>" +
       esc(tipTxt) + ' <span style="opacity:.8">（' + esc(hitTxt) + "）</span>");
 
@@ -548,6 +548,9 @@
     const openCount = plan.filter((p) => p.type === "open").length;
     const uniq = [];
     tips.forEach((t) => { if (!uniq.some((u) => u.tip === t.tip)) uniq.push(t); });
+    const sendable = uniq.filter((t) => t.tip.indexOf("开放对话：") !== 0);
+    const openTips = uniq.filter((t) => t.tip.indexOf("开放对话：") === 0);
+    const openGood = openTips.filter((t) => (t.score || 0) >= 3).length;
 
     const r = $("#recap");
     r.classList.remove("hidden");
@@ -559,8 +562,9 @@
       '<div class="rbox"><span>完成回合</span><strong>' + n + "</strong></div>" +
       '<div class="rbox"><span>收到提示</span><strong>' + uniq.length + "</strong></div>" +
       "</div>" +
+      (openCount ? '<p class="rsub" style="margin-top:-6px">开放对话：' + openCount + " 轮，其中 " + openGood + " 轮说全了（有内容、有理由）。</p>" : "") +
       '<p class="reply-label" style="margin-bottom:6px">带走这几句</p>' +
-      '<ul class="rlist">' + uniq.slice(0, 6).map((t) => "<li>" + esc(t.en) + "</li>").join("") + "</ul>" +
+      '<ul class="rlist">' + sendable.slice(0, 6).map((t) => "<li>" + esc(t.en) + "</li>").join("") + "</ul>" +
       '<div class="ractions"><button class="btn solid" id="rcAgain">再练一次</button>' +
       (total < 10 ? '<button class="btn ghost" id="rcLonger">挑战 10 轮</button>' : "") +
       '<button class="btn ghost" id="rcOther">回场景库</button></div>';
