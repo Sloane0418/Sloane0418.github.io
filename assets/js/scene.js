@@ -1,112 +1,32 @@
-/* 情景训练：场景库 + 对话引擎
-   全部课程统一按雅思/托福 5.5–6.5 “能和外国人顺畅交流”的口语水平写。
-   每门课可选 3（原课）/ 5 / 10 轮；脚本走完后自动进入开放对话。 */
+/* 训练室：轮数选择 + 脚本轮 + 场景专属开放对话 + 复盘 */
 (function () {
   "use strict";
-
   const $ = (s, r) => (r || document).querySelector(s);
   const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  const COVERS = window.COVERS || {};
+  const ITEMS = SceneLib.items;
+  const BY_ID = SceneLib.byId;
+  const renderAll = SceneLib.renderAll;
+  const catOf = SceneLib.catOf;
 
-  const LIB = {
-    booth: { cat: "trade", cv: 1 }, quote: { cat: "trade", cv: 2 }, price: { cat: "trade", cv: 3 },
-    follow: { cat: "trade", cv: 4 }, factory: { cat: "trade", cv: 5 }, complaint: { cat: "trade", cv: 6 },
-    invite: { cat: "trade", cv: 7 }, sample: { cat: "trade", cv: 8 }, payment: { cat: "trade", cv: 1 },
-    shipping: { cat: "trade", cv: 2 }, catalog: { cat: "trade", cv: 3 }, reorder: { cat: "trade", cv: 4 },
-    smalltalk: { cat: "daily", cv: 5 }, restaurant: { cat: "daily", cv: 6 }, shopping: { cat: "daily", cv: 7 },
-    coffee: { cat: "daily", cv: 2 }, barber: { cat: "daily", cv: 4 }, doctor: { cat: "daily", cv: 6 },
-    gym: { cat: "daily", cv: 8 }, rent: { cat: "daily", cv: 1 }, parcel: { cat: "daily", cv: 3 },
-    bank: { cat: "daily", cv: 5 }, sim: { cat: "daily", cv: 7 }, neighbor: { cat: "daily", cv: 2 },
-    weekend: { cat: "daily", cv: 4 }, grocery: { cat: "daily", cv: 6 }, cinema: { cat: "daily", cv: 8 },
-    pet: { cat: "daily", cv: 1 }, sports: { cat: "daily", cv: 3 },
-    taxi: { cat: "travel", cv: 8 }, travel: { cat: "travel", cv: 1 },
-    customs: { cat: "travel", cv: 2 }, wayfinding: { cat: "travel", cv: 3 },
-    meeting: { cat: "work", cv: 4 }, colleague: { cat: "work", cv: 5 },
-    interview: { cat: "work", cv: 6 }, presentation: { cat: "work", cv: 7 }
-  };
-
-  const CATS = [
-    { id: "all", name: "全部课程" }, { id: "mine", name: "我的AI课" },
-    { id: "trade", name: "外贸展会" }, { id: "work", name: "职场商务" },
-    { id: "daily", name: "日常生活" }, { id: "travel", name: "出国旅游" },
-    { id: "recent", name: "最近学过" }
-  ];
-
-  const RAW = [].concat(
-    window.SCENARIOS || [], window.SCENARIOS_B || [], window.SCENARIOS_C || [],
-    window.SCENARIOS_D || [], window.SCENARIOS_E || [],
-    window.SCENARIOS_F || [], window.SCENARIOS_G || []
-  );
-  const BY_ID = {};
-  RAW.forEach((s) => { BY_ID[s.id] = s; });
-
-  const ITEMS = RAW.map((s, i) => {
-    const m = LIB[s.id] || s._meta || { cat: "trade" };
-    return {
-      id: s.id, s: s, cat: m.cat, cv: m.cv || ((i % 8) + 1),
-      title: s.title, sub: s.subtitle, icon: s.icon || "🧩",
-      rounds: (s.order || []).length, min: s.minutes, scene: s.scene,
-      cover: COVERS[s.id] || ""
-    };
-  });
-
-  function catOf(id) {
-    if (LIB[id] && LIB[id].cat) return LIB[id].cat;
-    const s = BY_ID[id];
-    if (s && s._meta && s._meta.cat) return s._meta.cat;
-    return "trade";
-  }
-
+  /* 兵底题库：只给没写专属题的场景（自定义课等）用 */
   const OPENQ = {
-    trade: [
-      ["Before we go further — how do you usually handle after-sales in our market?", "先问一句，你们在我们市场一般怎么处理售后？"],
-      ["What's a realistic lead time if we order twice as much?", "如果我们订双倍量，实际交期是多久？"],
-      ["Which of your models sells best here, and why?", "你们哪款在我们这卖得最好，为什么？"],
-      ["If I visit your factory next month, what would you show me first?", "我下月去你们工厂，你最先带我看什么？"],
-      ["What's the biggest complaint your customers have had this year?", "今年客户最大的抱怨是什么？"],
-      ["If I asked for a lower price, what could you take out of the offer?", "如果我要降价，你能去掉哪些部分？"]
-    ],
-    daily: [
-      ["By the way, is this your first time in this city?", "顺便问，你是第一次来这个城市吗？"],
-      ["What do you usually do after work?", "你下班后一般做什么？"],
-      ["Any plans for the weekend?", "周末有安排吗？"],
-      ["How long have you been living around here?", "你在这一带住多久了？"],
-      ["What's the one thing you'd change about this place?", "这地方你最想改的一点是什么？"],
-      ["Do you prefer eating out or cooking at home, and why?", "你更喜欢外面吃还是自己做？为什么？"]
-    ],
-    work: [
-      ["Could you walk me through how your team is set up?", "你能说说你们团队怎么分工吗？"],
-      ["What's the part of this job you find hardest?", "这份工作你觉得最难的是哪部分？"],
-      ["If we had to cut the budget by twenty percent, where would you start?", "如果预算砍两成，你从哪开始省？"],
-      ["How do you usually follow up after a meeting like this?", "这种会开完你一般怎么跟进？"],
-      ["What would you need from me to move faster?", "要我提供什么你能推进得快些？"],
-      ["How do you handle it when two colleagues disagree?", "两个同事意见不合你怎么处理？"]
-    ],
-    travel: [
-      ["How many days are you staying, and what's on your list?", "你待几天，想去哪些地方？"],
-      ["Do you prefer trains or flights for this route?", "这条线路你更喜欢火车还是飞机？"],
-      ["What's the local food I shouldn't miss?", "有什么本地吃的不能错过？"],
-      ["Is it safe to walk around at night here?", "这一带晚上走路安全吗？"],
-      ["Which season would you come back in?", "你会挑哪个季节再来？"],
-      ["Any tips for getting around without a car?", "没车的话怎么出行方便？"]
-    ]
+    trade: [["Anything else you'd like to know from our side?", "我们这边还有什么你想知道的？"]],
+    daily: [["Anything else you'd like to add?", "还有别的想补充吗？"]],
+    work: [["What's blocking your side right now?", "你那边现在卡在哪？"]],
+    travel: [["Is there anything you'd recommend nearby?", "附近有什么你推荐的吗？"]]
   };
-
   const FRAMES = {
     trade: ["The main reason is …", "It depends on the quantity — …", "What I'd suggest is …"],
     daily: ["To be honest, …", "It depends — usually I …", "The thing is, …"],
     work: ["From my side, …", "What I'd do first is …", "To put it simply, …"],
     travel: ["If I were you, I'd …", "It's worth …", "The easiest way is …"]
   };
-
   const REACT = {
     3: ["That's clear — I've got what I need.", "说得很清楚，我要的信息都有了。"],
     2: ["Okay, I follow you. Could you give me one example?", "我大致跟上了，能举个例子吗？"],
     1: ["Sorry, I didn't quite catch that. Could you say it again, a bit slower?", "抱歉没听清，能慢一点再说一遍吗？"]
   };
 
-  let cat = "all";
-  let q = "";
   let cur = null;
   let plan = [];
   let total = 0;
@@ -116,148 +36,6 @@
   let busy = false;
   let asr = null;
 
-  function counts() {
-    const m = {};
-    const h = (window.App && App.Store && App.Store.data.history) || [];
-    h.forEach((x) => {
-      if (x.type !== "scene") return;
-      const t = String(x.label || "").replace("（完成）", "");
-      m[t] = (m[t] || 0) + 1;
-    });
-    return m;
-  }
-
-  function recentItems() {
-    const out = [];
-    const h = (window.App && App.Store && App.Store.data.history) || [];
-    h.forEach((x) => {
-      if (x.type !== "scene") return;
-      const t = String(x.label || "").replace("（完成）", "");
-      const it = ITEMS.filter((i) => i.title === t)[0];
-      if (it && !out.some((o) => o.id === it.id)) out.push(it);
-    });
-    return out;
-  }
-
-  function customs() {
-    return (window.Custom ? Custom.all() : []).map((c) => ({
-      id: c.id, custom: true, title: c.name,
-      sub: c.who + " · " + c.points.length + " 个要点",
-      icon: "✍️", cover: "", cat: "mine",
-      rounds: 1, min: 2, scene: "自定义 · 话术自查"
-    }));
-  }
-
-  function inCat(it) {
-    if (cat === "all") return true;
-    if (cat === "mine") return !!it.custom;
-    if (cat === "recent") return recentItems().some((r) => r.id === it.id);
-    return it.cat === cat;
-  }
-
-  function matched(it) {
-    if (!q) return true;
-    const hay = (it.title + " " + it.sub + " " + it.scene).toLowerCase();
-    return q.split(/\s+/).every((w) => hay.indexOf(w) >= 0);
-  }
-
-  function filtered() { return ITEMS.filter((it) => inCat(it) && matched(it)); }
-
-  function renderRail() {
-    const html = CATS.map((c) => {
-      let n;
-      if (c.id === "all") n = ITEMS.length;
-      else if (c.id === "recent") n = recentItems().length;
-      else if (c.id === "mine") n = customs().length;
-      else n = ITEMS.filter((i) => i.cat === c.id).length;
-      return '<button data-cat="' + c.id + '" class="' + (cat === c.id ? "active" : "") + '">' + esc(c.name) + "<i>" + n + " 课</i></button>";
-    }).join("");
-    $("#catRail").innerHTML = html;
-  }
-
-  function renderDaily() {
-    const card = $("#dailyCard");
-    if (cat === "mine") { card.style.display = "none"; return; }
-    card.style.display = "";
-    const pool = ITEMS.filter((i) => i.cat === "trade");
-    const pool2 = pool.length ? pool : ITEMS;
-    const idx = Math.floor(Date.now() / 86400000) % pool2.length;
-    const it = pool2[idx];
-    card.innerHTML =
-      '<div class="dc-left"><span class="dc-tag">每日一练</span>' +
-      '<strong>' + it.icon + " " + esc(it.title) + '</strong>' +
-      '<p>' + esc(it.sub) + " · 原课 " + it.rounds + " 轮，可选 5 / 10 轮 · 约 " + it.min + ' 分钟</p></div>' +
-      '<button class="btn solid small" data-daily="' + it.id + '">开始 →</button>';
-  }
-
-  function cardHTML(it) {
-    const cm = counts();
-    const n = cm[it.title] || 0;
-    const photo = it.cover && !it.custom;
-    return (
-      '<div class="lib-card' + (it.custom ? " is-custom" : "") + '" data-id="' + it.id + '"' + (it.custom ? ' data-custom="1"' : "") + ">" +
-      '<div class="cv cv' + it.cv + (photo ? " has-photo" : "") + '">' +
-      (photo ? '<img src="' + esc(it.cover) + '" alt="" loading="lazy">' : "") +
-      '<span class="cv-emoji">' + it.icon + "</span>" +
-      (it.custom ? '<button class="lc-del" data-del="' + it.id + '" title="删除">×</button>' : "") +
-      "</div>" +
-      '<div class="lc-body"><h3>' + esc(it.title) + (it.custom ? '<i class="pill">自定义</i>' : '<i class="pill">' + it.rounds + ' 轮起</i>') + "</h3>" +
-      "<p>" + esc(it.sub) + "</p>" +
-      '<div class="lc-foot"><span>' + esc(it.scene) + (it.custom ? "" : " · " + it.min + " 分钟") + "</span>" +
-      (n ? '<span class="done">已练 ' + n + " 次</span>" : "") + "</div></div>" +
-      '<span class="lc-go">' + (it.custom ? "练一遍 →" : "开始 →") + "</span></div>"
-    );
-  }
-
-  function renderList() {
-    const box = $("#libList");
-    if (cat === "mine") {
-      const mine = customs().filter(matched);
-      box.innerHTML = '<div class="lib-card new-card" id="newCustomCard"><div class="nc-inner"><span>＋</span><strong>创建自定义课</strong><p>把你的产品、报价、话术写成要点，我来扮客户考你。</p></div></div>' + mine.map(cardHTML).join("") +
-        (mine.length ? "" : '<p class="empty">还没有自定义课。点上面的卡片，两分钟就能建一门。</p>');
-      return;
-    }
-    const list = filtered();
-    if (!list.length) { box.innerHTML = '<p class="empty">这个分类下还没有场景，换个分类或搜别的词试试。</p>'; return; }
-    box.innerHTML = list.map(cardHTML).join("");
-  }
-
-  function renderAll() { renderRail(); renderDaily(); renderList(); }
-
-  $("#catRail").addEventListener("click", (e) => {
-    const b = e.target.closest("button[data-cat]");
-    if (!b) return;
-    cat = b.dataset.cat;
-    renderAll();
-  });
-
-  $("#sceneSearch").addEventListener("input", (e) => { q = e.target.value.trim().toLowerCase(); renderList(); });
-
-  $("#dailyCard").addEventListener("click", (e) => {
-    const b = e.target.closest("[data-daily]");
-    if (b) openScene(b.dataset.daily);
-  });
-
-  $("#libList").addEventListener("click", (e) => {
-    if (e.target.closest("#newCustomCard")) { if (window.Custom) Custom.form(); return; }
-    const del = e.target.closest("[data-del]");
-    if (del) { e.stopPropagation(); if (window.Custom) Custom.remove(del.dataset.del); return; }
-    const card = e.target.closest(".lib-card");
-    if (!card) return;
-    const id = card.dataset.id;
-    if (card.dataset.custom && window.Custom) Custom.open(id);
-    else openScene(id);
-  });
-
-  document.addEventListener("error", (e) => {
-    const t = e.target;
-    if (t && t.tagName === "IMG" && t.parentNode && t.parentNode.classList.contains("has-photo")) {
-      t.parentNode.classList.remove("has-photo");
-      t.remove();
-    }
-  }, true);
-
-  /* ---------- 训练室 ---------- */
   const lenRow = document.createElement("div");
   lenRow.className = "len-row";
   lenRow.id = "lenRow";
@@ -399,12 +177,24 @@
     scrollChat();
   }
 
+  /* 每门课自己的开放题（window.SOPEN），没写的才回退到分类题库 */
+  function sceneQuestions(id) {
+    const own = window.SOPEN && window.SOPEN[id];
+    if (own && own.length) {
+      return own.map((q) => {
+        const i = q.indexOf("|");
+        return i > 0 ? [q.slice(0, i), q.slice(i + 1)] : [q, ""];
+      });
+    }
+    return (OPENQ[catOf(id)] || OPENQ.daily).slice();
+  }
+
   function renderOpen(k) {
     busy = false;
     const c = catOf(cur.id);
-    const pool = OPENQ[c] || OPENQ.daily;
+    const pool = sceneQuestions(cur.id);
     const pair = pool[k % pool.length];
-    if (k === 0) noteBubble("<b>开放对话：</b>脚本走完了。接下来我随口问，你自由回答，不用挑选项。");
+    if (k === 0) noteBubble("<b>开放对话：</b>脚本走完了。接下来只聊这门课的事，我随口问，你自由回答。");
     npcBubble(pair[0], pair[1]);
 
     const frames = FRAMES[c] || FRAMES.daily;
@@ -602,6 +392,6 @@
 
   if (window.Custom) Custom.setOnChange(() => renderAll());
 
-  renderAll();
   window.Scenes = { open: openScene, items: ITEMS };
+  renderAll();
 })();
