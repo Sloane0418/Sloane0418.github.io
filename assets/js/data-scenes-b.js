@@ -31,8 +31,7 @@ window.SCENARIOS_B = [
         options: [
           { en: "Three things: the new ceramic pad line, a cost comparison, and samples for the Sportage.", cn: "三样：新陶瓷片系列、成本对比、狮跑样品。", reaction: "The comparison is what my boss wants.", reactionCn: "对比表正是我老板要的。", tip: "说三个具体的东西，客户才知道值不值得来。", score: 3 },
           { en: "Everything we have.", cn: "我们所有的东西。", reaction: "That's a lot to look at in twenty minutes.", reactionCn: "二十分钟看不了那么多。", tip: "范围太大等于没有重点。", score: 1 },
-          { en: "The ceramic pads and a price list for your ten fastest-moving part numbers.", cn: "陶瓷片，加上你们量最大的十个件号的价格表。", reaction: "Send the list in advance?
-Sure, I'll bring it.", reactionCn: "提前发我？", tip: "提前把资料发过去，见面时直接谈结论。", score: 3 }
+          { en: "The ceramic pads and a price list for your top ten part numbers.", cn: "陶瓷片，加上你们量最大的十个件号的价格表。", reaction: "Send the list in advance and I'll bring the samples.", reactionCn: "提前把清单发我，我把样品带上。", tip: "提前发资料，见面直接谈结论。", score: 3 }
         ]
       }
     }
@@ -59,7 +58,7 @@ Sure, I'll bring it.", reactionCn: "提前发我？", tip: "提前把资料发�
         options: [
           { en: "About fifteen days for the mould, then seven days for the first batch.", cn: "开模大约十五天，首批再生产七天。", reaction: "Twenty-two days. That fits our plan.", reactionCn: "二十二天，能排进我们的计划。", tip: "把工序拆开报时间，比一个总数可信。", score: 3 },
           { en: "Maybe a month.", cn: "大概一个月吧。", reaction: "A month is vague. I need dates.", reactionCn: "一个月太模糊，我要具体日期。", tip: "给区间不如给节点：模具 + 生产。", score: 1 },
-          { en: "Fifteen days for tooling, then a week to run the batch — so about three weeks in total.", cn: "开模十五天，再生产一周，一共三周左右。", reaction: "Good. Send me the tooling cost.", reactionCn: "好，把开模费发我。", tip: "最后给一个总数，客户才好排计划。", score: 3 }
+          { en: "Fifteen days for tooling, then a week to run the batch — about three weeks in total.", cn: "开模十五天，再生产一周，一共三周左右。", reaction: "Good. Send me the tooling cost.", reactionCn: "好，把开模费发我。", tip: "最后给一个总数，客户才好排计划。", score: 3 }
         ]
       },
       n3: {
@@ -149,8 +148,7 @@ Sure, I'll bring it.", reactionCn: "提前发我？", tip: "提前把资料发�
     id: "catalog", icon: "📕", title: "新品推荐", subtitle: "发目录不是发文件，是给理由",
     level: "A2", minutes: 5, scene: "邮件 + 电话 · 老客户唤醒",
     goal: "一句话讲清新品对客户的好处，再给最小行动。",
-    bank: ["a new ceramic pad line", 
-"new items on page twelve", "thirty percent longer life"],
+    bank: ["a new ceramic pad line", "new items on page twelve", "thirty percent longer life"],
     order: ["n1", "n2", "n3"],
     nodes: {
       n1: {
