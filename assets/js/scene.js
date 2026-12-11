@@ -6,7 +6,7 @@
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
   const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
-  /* ---------- 场景库元信息（分类 / 封面 / 难度） ---------- */
+  /* ---------- 场景库元信息（分类 / 难度 / 封面） ---------- */
   const LIB = {
     booth: { cat: "trade", level: "A2", cv: 1 },
     quote: { cat: "trade", level: "B1", cv: 2 },
@@ -52,7 +52,7 @@
       const s = BY_ID[id];
       const m = LIB[id];
       return {
-        id: id, s: s, cat: m.cat, level: s.level || m.level, cv: m.cv,
+        id: id, s: s, cat: m.cat, level: m.level, cv: m.cv,
         title: s.title, sub: s.subtitle, icon: s.icon,
         rounds: (s.order || []).length, min: s.minutes, scene: s.scene
       };
@@ -69,7 +69,7 @@
   let busy = false;
   let asr = null;
 
-  /* ---------- 练习次数统计（本地） ---------- */
+  /* ---------- 本地练习次数 ---------- */
   function counts() {
     const m = {};
     const h = (window.App && App.Store && App.Store.data.history) || [];
@@ -134,8 +134,7 @@
     const pool2 = pool.length ? pool : ITEMS;
     const idx = Math.floor(Date.now() / 86400000) % pool2.length;
     const it = pool2[idx];
-    const box = $("#dailyCard");
-    box.innerHTML =
+    $("#dailyCard").innerHTML =
       '<div class="dc-left"><span class="dc-tag">每日一练</span>' +
       '<strong>' + it.icon + " " + esc(it.title) + '</strong>' +
       '<p>' + esc(it.sub) + " · " + it.rounds + " 轮 · 约 " + it.min + ' 分钟</p></div>' +
@@ -206,11 +205,12 @@
   function openScene(id) {
     const s = BY_ID[id];
     if (!s) return;
+    const meta = LIB[id] || { level: "A2", cat: "trade" };
     cur = s;
-    cur._meta = LIB[id] || { level: "A2", cat: "trade" };
+    cur._meta = meta;
     step = 0; picked = []; tips = []; busy = false;
     $("#stSceneName").textContent = s.icon + " " + s.title;
-    $("#stSceneSub").textContent = s.scene + " · " + cur._meta.level + " · " + s.order.length + " 轮";
+    $("#stSceneSub").textContent = s.scene + " · " + meta.level + " · " + s.order.length + " 轮";
     $("#stGoal").textContent = s.goal;
     $("#stBank").innerHTML = s.bank.map((b) => "<span>" + esc(b) + "</span>").join("");
     $("#chat").innerHTML = "";
@@ -293,7 +293,7 @@
       b.className = "opt";
       b.dataset.i = idx;
       b.innerHTML = '<span class="o-en">' + esc(o.en) + '</span><span class="o-cn">' + esc(o.cn) + "</span>";
-      b.addEventListener("click", () => choose(o, b));
+      b.addEventListener("click", () => choose(o));
       box.appendChild(b);
     });
     $("#replyArea").classList.remove("hidden");
