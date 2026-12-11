@@ -1,10 +1,11 @@
-/* 情景训练：场景库（分类/难度/搜索）+ 对话引擎 */
+/* 情景训练：场景库（分类 / 难度 / 搜索 / 我的AI课）+ 对话引擎 */
 (function () {
   "use strict";
 
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
   const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const COVERS = window.COVERS || {};
 
   /* ---------- 场景库元信息（分类 / 难度 / 封面） ---------- */
   const LIB = {
@@ -35,6 +36,7 @@
 
   const CATS = [
     { id: "all", name: "全部课程" },
+    { id: "mine", name: "我的AI课" },
     { id: "trade", name: "外贸展会" },
     { id: "work", name: "职场商务" },
     { id: "daily", name: "日常生活" },
@@ -42,21 +44,19 @@
     { id: "recent", name: "最近学过" }
   ];
 
-  const RAW = [].concat(window.SCENARIOS || [], window.SCENARIOS_B || [], window.SCENARIOS_C || []);
+  const RAW = [].concat(window.SCENARIOS || [], window.SCENARIOS_B || [], window.SCENARIOS_C || [], window.SCENARIOS_D || [], window.SCENARIOS_E || []);
   const BY_ID = {};
   RAW.forEach((s) => { BY_ID[s.id] = s; });
 
-  const ITEMS = Object.keys(LIB)
-    .filter((id) => BY_ID[id])
-    .map((id) => {
-      const s = BY_ID[id];
-      const m = LIB[id];
-      return {
-        id: id, s: s, cat: m.cat, level: m.level, cv: m.cv,
-        title: s.title, sub: s.subtitle, icon: s.icon,
-        rounds: (s.order || []).length, min: s.minutes, scene: s.scene
-      };
-    });
+  const ITEMS = RAW.map((s, i) => {
+    const m = LIB[s.id] || s._meta || { cat: "trade", level: "A2", cv: (i % 8) + 1 };
+    return {
+      id: s.id, s: s, cat: m.cat, level: m.level, cv: m.cv || ((i % 8) + 1),
+      title: s.title, sub: s.subtitle, icon: s.icon || "🧩",
+      rounds: (s.order || []).length, min: s.minutes, scene: s.scene,
+      cover: COVERS[s.id] || ""
+    };
+  });
 
   /* ---------- 状态 ---------- */
   let cat = "all";
@@ -87,21 +87,31 @@
     h.forEach((x) => {
       if (x.type !== "scene") return;
       const t = String(x.label || "").replace("（完成）", "");
-      const it = ITEMS.find((i) => i.title === t);
+      const it = ITEMS.filter((i) => i.title === t)[0];
       if (it && !out.some((o) => o.id === it.id)) out.push(it);
     });
     return out;
   }
 
+  function customs() {
+    return (window.Custom ? Custom.all() : []).map((c) => ({
+      id: c.id, custom: true, title: c.name,
+      sub: c.who + " · " + c.points.length + " 个要点",
+      icon: "✍️", level: "DIY", cover: "", cat: "mine",
+      rounds: 1, min: 2, scene: "自定义 · 话术自查"
+    }));
+  }
+
   function inCat(it) {
     if (cat === "all") return true;
+    if (cat === "mine") return !!it.custom;
     if (cat === "recent") return recentItems().some((r) => r.id === it.id);
     return it.cat === cat;
   }
 
   function matched(it) {
     if (!q) return true;
-    const hay = (it.title + " " + it.sub + " " + it.scene + " " + (it.s.goal || "")).toLowerCase();
+    const hay = (it.title + " " + it.sub + " " + it.scene).toLowerCase();
     return q.split(/\s+/).every((w) => hay.indexOf(w) >= 0);
   }
 
@@ -112,7 +122,11 @@
   /* ---------- 左侧分类 ---------- */
   function renderRail() {
     const html = CATS.map((c) => {
-      const n = c.id === "all" ? ITEMS.length : c.id === "recent" ? recentItems().length : ITEMS.filter((i) => i.cat === c.id).length;
+      let n;
+      if (c.id === "all") n = ITEMS.length + customs().length;
+      else if (c.id === "recent") n = recentItems().length;
+      else if (c.id === "mine") n = customs().length;
+      else n = ITEMS.filter((i) => i.cat === c.id).length;
       return '<button data-cat="' + c.id + '" class="' + (cat === c.id ? "active" : "") + '">' + esc(c.name) + "<i>" + n + " 课</i></button>";
     }).join("");
     $("#catRail").innerHTML = html;
@@ -142,26 +156,42 @@
   }
 
   /* ---------- 场景列表 ---------- */
-  function renderList() {
-    const list = filtered();
+  function cardHTML(it) {
     const cm = counts();
+    const n = cm[it.title] || 0;
+    const photo = it.cover && !it.custom;
+    return (
+      '<div class="lib-card' + (it.custom ? " is-custom" : "") + '" data-id="' + it.id + '">' +
+      '<div class="cv cv' + it.cv + (photo ? " has-photo" : "") + '">' +
+      (photo ? '<img src="' + esc(it.cover) + '" alt="" loading="lazy">' : "") +
+      '<span class="cv-emoji">' + it.icon + "</span><b>" + esc(it.level) + "</b>" +
+      (it.custom ? '<button class="lc-del" data-del="' + it.id + '" title="删除">×</button>' : "") +
+      "</div>" +
+      '<div class="lc-body"><h3>' + esc(it.title) + (it.custom ? '<i class="pill">自定义</i>' : '<i class="pill">' + it.rounds + ' 轮</i>') + "</h3>" +
+      "<p>" + esc(it.sub) + "</p>" +
+      '<div class="lc-foot"><span>' + esc(it.scene) + (it.custom ? "" : " · " + it.min + " 分钟") + "</span>" +
+      (n ? '<span class="done">已练 ' + n + " 次</span>" : "") + "</div></div>" +
+      '<span class="lc-go">' + (it.custom ? "练一遍 →" : "开始 →") + "</span></div>"
+    );
+  }
+
+  function renderList() {
     const box = $("#libList");
+    if (cat === "mine" || cat === "all") {
+      const mine = customs().filter(matched);
+      if (cat === "mine") {
+        const rest = mine.map(cardHTML).join("");
+        box.innerHTML = '<div class="lib-card new-card" id="newCustomCard"><div class="nc-inner"><span>＋</span><strong>创建自定义课</strong><p>把你的产品、报价、话术写成要点，我来扮客户考你。</p></div></div>' + rest +
+          (mine.length ? "" : '<p class="empty">还没有自定义课。点上面的卡片，两分钟就能建一门。</p>');
+        return;
+      }
+    }
+    const list = filtered();
     if (!list.length) {
       box.innerHTML = '<p class="empty">这个分类下还没有场景，换个分类或搜别的词试试。</p>';
       return;
     }
-    box.innerHTML = list.map((it) => {
-      const n = cm[it.title] || 0;
-      return (
-        '<div class="lib-card" data-id="' + it.id + '">' +
-        '<div class="cv cv' + it.cv + '"><span>' + it.icon + "</span><b>" + esc(it.level) + "</b></div>" +
-        '<div class="lc-body"><h3>' + esc(it.title) + '<i class="pill">' + it.rounds + ' 轮</i></h3>' +
-        "<p>" + esc(it.sub) + "</p>" +
-        '<div class="lc-foot"><span>' + esc(it.scene) + " · " + it.min + " 分钟</span>" +
-        (n ? '<span class="done">已练 ' + n + " 次</span>" : "") + "</div></div>" +
-        '<span class="lc-go">开始 →</span></div>'
-      );
-    }).join("");
+    box.innerHTML = list.map(cardHTML).join("");
   }
 
   function renderAll() {
@@ -197,19 +227,34 @@
   });
 
   $("#libList").addEventListener("click", (e) => {
+    if (e.target.closest("#newCustomCard")) { if (window.Custom) Custom.form(); return; }
+    const del = e.target.closest("[data-del]");
+    if (del) { e.stopPropagation(); if (window.Custom) Custom.remove(del.dataset.del); return; }
     const card = e.target.closest(".lib-card");
-    if (card) openScene(card.dataset.id);
+    if (!card) return;
+    const id = card.dataset.id;
+    if (id && id.indexOf("c") === 0 && window.Custom) Custom.open(id);
+    else openScene(id);
   });
+
+  /* 封面加载失败时退回渐变色块 */
+  document.addEventListener("error", (e) => {
+    const t = e.target;
+    if (t && t.tagName === "IMG" && t.parentNode && t.parentNode.classList.contains("has-photo")) {
+      t.parentNode.classList.remove("has-photo");
+      t.remove();
+    }
+  }, true);
 
   /* ---------- 训练室 ---------- */
   function openScene(id) {
     const s = BY_ID[id];
     if (!s) return;
-    const meta = LIB[id] || { level: "A2", cat: "trade" };
+    const meta = LIB[id] || s._meta || { level: "A2", cat: "trade" };
     cur = s;
     cur._meta = meta;
     step = 0; picked = []; tips = []; busy = false;
-    $("#stSceneName").textContent = s.icon + " " + s.title;
+    $("#stSceneName").textContent = (s.icon || "🧩") + " " + s.title;
     $("#stSceneSub").textContent = s.scene + " · " + meta.level + " · " + s.order.length + " 轮";
     $("#stGoal").textContent = s.goal;
     $("#stBank").innerHTML = s.bank.map((b) => "<span>" + esc(b) + "</span>").join("");
@@ -411,6 +456,15 @@
     toggle.classList.toggle("on", off);
   });
   head.insertBefore(toggle, $(".studio-progress"));
+
+  /* ---------- 浮动新建按钮 ---------- */
+  const fab = document.createElement("button");
+  fab.className = "fab-custom";
+  fab.innerHTML = "<span>＋</span>自定义课";
+  fab.addEventListener("click", () => { if (window.Custom) Custom.form(); });
+  $("#view-scenes").appendChild(fab);
+
+  if (window.Custom) Custom.setOnChange(() => renderAll());
 
   renderAll();
   window.Scenes = { open: openScene, items: ITEMS };
