@@ -23,6 +23,24 @@
     interview: { cat: "work", cv: 6 }, presentation: { cat: "work", cv: 7 }
   };
 
+  /* 子领域：推荐“同域的基础场景”用（同一分类里再细一层） */
+  const DOM = {
+    booth: "booth", invite: "booth", meetup: "booth", lead: "booth", follow: "booth", space: "booth",
+    quote: "price", price: "price", pricerise: "price", competitor: "price", moq: "price",
+    incoterm: "price", annual: "price", samplefee: "price", lc: "price", credit: "price",
+    shipping: "order", leadtime: "order", delay: "order", packing: "order", docs: "order",
+    reorder: "order", payment: "order", return: "order",
+    complaint: "quality", inspection: "quality", techsupport: "quality", sample: "quality", catalog: "quality",
+    factory: "visit", aboutfactory: "visit", headlight: "visit", crossref: "visit",
+    newproduct: "visit", distributor: "visit",
+    dinner: "social", email: "social", voicemail: "social", videocall: "social",
+    smalltalk: "eat", restaurant: "eat", coffee: "eat", weekend: "eat",
+    shopping: "shop", grocery: "shop", cinema: "fun", sports: "fun", gym: "fun",
+    barber: "self", doctor: "self", pet: "self", rent: "home", neighbor: "home", parcel: "home",
+    bank: "admin", sim: "admin", taxi: "move", travel: "move", customs: "move", wayfinding: "move",
+    meeting: "work", colleague: "work", interview: "work", presentation: "work"
+  };
+
   const CATS = [
     { id: "all", name: "全部课程" }, { id: "mine", name: "我的AI课" },
     { id: "trade", name: "外贸展会" }, { id: "work", name: "职场商务" },
@@ -54,6 +72,8 @@
     if (s && s._meta && s._meta.cat) return s._meta.cat;
     return "trade";
   }
+
+  function domOf(id) { return DOM[id] || id; }
 
   let cat = "all";
   let q = "";
@@ -179,8 +199,10 @@
     return (it.rounds || 0) * 30 + (n ? Math.round((words / n) * 5) : 60);
   }
 
+  /* 同子领域里挑最基础的一门；没有同域的就退到同分类 */
   function baseFor(it) {
-    const pool = ITEMS.filter((x) => x.cat === it.cat && x.id !== it.id && !x.custom);
+    const same = ITEMS.filter((x) => !x.custom && x.id !== it.id && domOf(x.id) === domOf(it.id));
+    const pool = same.length ? same : ITEMS.filter((x) => x.cat === it.cat && x.id !== it.id && !x.custom);
     if (!pool.length) return null;
     return pool.slice().sort((a, b) => weightOf(a) - weightOf(b))[0];
   }
@@ -199,7 +221,7 @@
     let html = "";
     if (lows.length) {
       html += '<div class="recobox"><strong>先补基础：' + lows.length + ' 门复盘低于 60 分</strong>' +
-        '<p>同分类里挑最基础的一门（轮数少、句子短），把句式练顺再回来。</p>' +
+        '<p>在同一个子领域里挑最基础的一门（轮数少、句子短），把句式练顺再回来重刷。</p>' +
         lows.map((r) => '<div class="recorow"><span class="rfrom">' + esc(r.from.title) + " " + r.score + ' 分</span>' +
           '<span class="rarrow">→</span><span class="rto">' + esc(r.to.title) + " · " + r.to.rounds + ' 轮</span>' +
           '<button class="btn solid small" data-rec-open="' + r.to.id + '">去练</button></div>').join("") +
