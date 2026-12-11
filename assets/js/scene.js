@@ -50,7 +50,14 @@
     };
   });
 
-  /* 开放对话题库：脚本走完后由 NPC 自由发问 */
+  function catOf(id) {
+    if (LIB[id] && LIB[id].cat) return LIB[id].cat;
+    const s = BY_ID[id];
+    if (s && s._meta && s._meta.cat) return s._meta.cat;
+    return "trade";
+  }
+
+  /* 开放对话题库 */
   const OPENQ = {
     trade: [
       ["Before we go further — how do you usually handle after-sales in our market?", "先问一句，你们在我们市场一般怎么处理售后？"],
@@ -252,6 +259,11 @@
   }, true);
 
   /* ---------- 训练室 ---------- */
+  const lenRow = document.createElement("div");
+  lenRow.className = "len-row";
+  lenRow.id = "lenRow";
+  $(".studio-body").insertBefore(lenRow, $(".goal-card"));
+
   function buildPlan(s, len) {
     const script = s.order || [];
     const L = len || script.length;
@@ -262,6 +274,23 @@
     }
     return out;
   }
+
+  function renderLen() {
+    const base = cur.order.length;
+    const opts = [base, 5, 10].filter((v, i, a) => a.indexOf(v) === i).sort((a, b) => a - b);
+    lenRow.innerHTML = '<span>对话轮数</span>' + opts.map((v) =>
+      '<button data-len="' + v + '" class="' + (v === total ? "on" : "") + '">' + v + " 轮" +
+      (v === base ? " · 原课" : v > base ? " · 含开放对话" : "") + "</button>"
+    ).join("");
+  }
+
+  lenRow.addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-len]");
+    if (!b || !cur) return;
+    const v = parseInt(b.dataset.len, 10);
+    if (v === total) return;
+    openScene(cur.id, v);
+  });
 
   function openScene(id, len) {
     const s = BY_ID[id];
@@ -285,24 +314,6 @@
     updateProgress();
     setTimeout(() => renderTurn(), 120);
   }
-
-  function renderLen() {
-    const row = $("#lenRow");
-    const base = cur.order.length;
-    const opts = [base, 5, 10].filter((v, i, a) => a.indexOf(v) === i);
-    row.innerHTML = '<span>对话轮数</span>' + opts.map((v) =>
-      '<button data-len="' + v + '" class="' + (v === total ? "on" : "") + '">' + v + " 轮" +
-      (v === base ? "·原课" : v > base ? "·含开放对话" : "") + "</button>"
-    ).join("");
-  }
-
-  $("#lenRow").addEventListener("click", (e) => {
-    const b = e.target.closest("button[data-len]");
-    if (!b || !cur) return;
-    const v = parseInt(b.dataset.len, 10);
-    if (v === total) return;
-    openScene(cur.id, v);
-  });
 
   function closeScene() {
     $("#studio").classList.add("hidden");
@@ -387,12 +398,10 @@
 
   function renderOpen(k) {
     busy = false;
-    const c = cur._meta ? cur._meta.cat : "trade";
+    const c = catOf(cur.id);
     const pool = OPENQ[c] || OPENQ.daily;
     const pair = pool[k % pool.length];
-    if (k === 0) {
-      noteBubble("<b>开放对话：</b>脚本走完了。接下来我随口问，你自由回答，不用挑选项。");
-    }
+    if (k === 0) noteBubble("<b>开放对话：</b>脚本走完了。接下来我随口问，你自由回答，不用挑选项。");
     npcBubble(pair[0], pair[1]);
 
     const frames = FRAMES[c] || FRAMES.daily;
@@ -459,7 +468,6 @@
     const text = input.value.trim();
     if (!text) { input.focus(); return; }
     const item = plan[step];
-
     if (item && item.type === "open") return sendOpen(text, input);
 
     const node = cur.nodes[item ? item.id : cur.order[step]];
@@ -493,15 +501,17 @@
     picked.push(r.sc);
     App.Store.practice("scene", cur.title, null, 40);
 
-    const hitTxt = r.used.length ? "带到了要点：" + r.used.slice(0, 3).join("、") : "这轮没用到本课的关键词，下次把一个词塞进去，对方更好接话";
+    const hitTxt = r.used.length
+      ? "带到了要点：" + r.used.slice(0, 3).join("、")
+      : "这轮没用到本课关键词，下次把一个词塞进去，对方更好接话";
     const tipTxt = r.sc >= 3
       ? "说全了：有内容、有理由，句子也够长。"
       : r.sc === 2
         ? "意思到了，再补一句原因或一个数字，就更站得住。"
         : "太短了，容易被反问。至少给「是什么 + 为什么」两句。";
-    tips.push({ tip: "开放对话：" + tipTxt, en: cur.bank.slice(0, 2).join(" / "), score: r.sc });
+    tips.push({ tip: "开放对话：" + tipTxt, en: (cur.bank || []).slice(0, 2).join(" / "), score: r.sc });
     noteBubble("<b>" + (r.sc >= 3 ? "回应得很自然" : r.sc === 2 ? "能听懂，可以再具体" : "对方会想再确认一遍") + "：</b>" +
-      esc(tipTxt) + ' <span style="opacity:.8">（' + hitTxt + "）</span>");
+      esc(tipTxt) + ' <span style="opacity:.8">（' + esc(hitTxt) + "）</span>");
 
     setTimeout(() => {
       const rc = REACT[r.sc];
@@ -570,11 +580,6 @@
     toggle.classList.toggle("on", off);
   });
   head.insertBefore(toggle, $(".studio-progress"));
-
-  const lenRow = document.createElement("div");
-  lenRow.className = "len-row";
-  lenRow.id = "lenRow";
-  $(".studio-body").insertBefore(lenRow, $(".goal-card"));
 
   const fab = document.createElement("button");
   fab.className = "fab-custom";
