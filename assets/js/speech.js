@@ -71,12 +71,16 @@ window.Speech = (function () {
     try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) {}
   }
 
-  function make(text, rate, my, opt) {
+  function make(text, rate, my, opt, onStart) {
     const u = new SpeechSynthesisUtterance(text);
     u.lang = (picked && picked.lang) || "en-US";
     if (picked) u.voice = picked;
     u.rate = rate || 1;
     u.pitch = 1;
+    u.onstart = function () {
+      if (my !== gen) return;
+      if (onStart) onStart();
+    };
     u.onboundary = function (e) {
       if (my !== gen) return;
       if (opt.onBoundary && typeof e.charIndex === "number") opt.onBoundary(e.charIndex);
@@ -125,38 +129,46 @@ window.Speech = (function () {
       }
     };
 
-    function fire() {
+    function fire(step) {
       if (my !== gen) return;
+      step = step || 0;
+      if (step > 2) { busy = false; if (opt.onEnd) opt.onEnd(); return; }
+      let started = false;
+      const u = make(body, rate, my, o, function () { started = true; });
       busy = true;
       try {
         synth.resume();
-        synth.speak(make(body, rate, my, o));
+        synth.speak(u);
       } catch (e) {
         busy = false;
         if (opt.onEnd) opt.onEnd();
         return;
       }
-      /* Chrome 偶尔把 cancel 后立刻发的那一句吞掉：没声音也没回调。
-         240ms 后确认一次，还没开始就补发同一句。 */
+      /* 没等到 onstart 就是没真开口。第一次直接补发（不 cancel，因为
+         "刚 cancel 完再 speak" 正是被吞的成因）；还不行才清空队列重发。 */
       retryTimer = setTimeout(function () {
         retryTimer = null;
-        if (my !== gen || done) return;
-        if (synth.speaking || synth.pending) return;
-        try { synth.speak(make(body, rate, my, o)); } catch (e) {}
-      }, 240);
+        if (my !== gen || done || started) return;
+        if (step === 0) { fire(1); return; }
+        try { synth.cancel(); } catch (e) {}
+        setTimeout(function () {
+          if (my !== gen || done || started) return;
+          fire(step + 1);
+        }, 150);
+      }, step === 0 ? 300 : 450);
     }
 
-    /* 上一句还在说：先掐掉再立刻读，中间不留空档，才不会"点了没声、
+    /* 上一句还在说：先掐掉再读，中间留一口气，才不会"点了没声、
        过一会儿又自己冒出来"。 */
     if (busy || synth.speaking || synth.pending) {
       try { synth.cancel(); } catch (e) {}
       busy = false;
       holdTimer = setTimeout(function () {
         holdTimer = null;
-        fire();
-      }, 60);
+        fire(0);
+      }, 90);
     } else {
-      fire();
+      fire(0);
     }
   }
 
