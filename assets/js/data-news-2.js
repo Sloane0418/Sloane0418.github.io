@@ -1,7 +1,7 @@
 /* 扩充语料：更多行业、更多国家与地区 */
 window.NEWS = (window.NEWS || []).concat([
 {
-  id: "nl-asml", tp: "芯片AI", rg: "荷兰", lv: "B2", src: "综合公开报道",
+  id: "nl-asml", tp: "芯片 AI", rg: "荷兰", lv: "B2", src: "综合公开报道",
   t: "Chip Equipment Orders Rebound as New Plants Come Online",
   tn: "新厂投产带动芯片设备订单回升",
   tip: "rebound / come online / lead time（交期）",
