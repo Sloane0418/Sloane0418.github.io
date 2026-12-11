@@ -218,6 +218,13 @@
     /* capture phase: read the label before this same click changes it ("Read all" -> "Stop") */
     const data = lookup(norm(el.innerText || el.textContent));
     if (!data) { hide(); return; }
+
+    /* informational pills ("3 rounds", "Last 42") only peek — they must not open the lesson */
+    if (el.matches(".pill") && el.closest(".lib-card")) {
+      e.stopPropagation();
+      e.preventDefault();
+    }
+
     if (data.en + data.cn === lastKey && tip.classList.contains("on")) { hide(); lastKey = ""; return; }
     lastKey = data.en + data.cn;
     show(el, data);
