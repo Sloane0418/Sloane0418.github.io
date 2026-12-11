@@ -88,19 +88,29 @@
     toastTimer = setTimeout(() => el.classList.add("hidden"), ms || 2200);
   }
 
-  const state = { article: 0, rate: 1, playAll: false, recording: null, cn: false, filter: "today", shift: 0 };
+  const state = { article: 0, rate: 1, playAll: false, recording: null, cn: false, filter: "today", shift: 0, rg: false };
 
   /* ================= 每日语料 ================= */
-  const PER_DAY = 7;
+  /* 每天从语料池里往后取，累到 1000 词为止，不超过 1200 词 */
+  const TARGET_MIN = 1000;
+  const TARGET_MAX = 1200;
 
   function dayIndex() { return Math.floor(Date.now() / 86400000); }
 
   function dailySet() {
     const n = NEWS.length;
     if (!n) return [];
-    const start = (((dayIndex() + state.shift) * PER_DAY) % n + n) % n;
+    const start = (((dayIndex() + state.shift) * 13) % n + n) % n;
     const out = [];
-    for (let k = 0; k < Math.min(PER_DAY, n); k++) out.push((start + k) % n);
+    let words = 0;
+    for (let k = 0; k < n; k++) {
+      const i = (start + k) % n;
+      const w = wordsOf(NEWS[i]);
+      if (words >= TARGET_MIN && (words + w > TARGET_MAX || out.length >= 16)) break;
+      out.push(i);
+      words += w;
+      if (words >= TARGET_MIN) break;
+    }
     return out;
   }
 
@@ -131,14 +141,20 @@
       if (tps.indexOf(a.tp) < 0) tps.push(a.tp);
       if (rgs.indexOf(a.rg) < 0) rgs.push(a.rg);
     });
-    const defs = [{ id: "today", name: "今日" }, { id: "all", name: "全部" }]
-      .concat(tps.map((t) => ({ id: "tp:" + t, name: t })))
-      .concat(rgs.map((r) => ({ id: "rg:" + r, name: r })));
-    const box = $("#newsChips");
-    if (!box) return;
-    box.innerHTML = defs.map((d) => (
+    let html = [{ id: "today", name: "今日" }, { id: "all", name: "全部" }].map((d) =>
       '<button class="nchip' + (state.filter === d.id ? " active" : "") + '" data-f="' + esc(d.id) + '">' + esc(d.name) + "</button>"
+    ).join("");
+    html += tps.map((t) => (
+      '<button class="nchip' + (state.filter === "tp:" + t ? " active" : "") + '" data-f="tp:' + esc(t) + '">' + esc(t) + "</button>"
     )).join("");
+    if (state.rg) {
+      html += rgs.map((r) => (
+        '<button class="nchip' + (state.filter === "rg:" + r ? " active" : "") + '" data-f="rg:' + esc(r) + '">' + esc(r) + "</button>"
+      )).join("");
+    }
+    html += '<button class="nchip more' + (state.rg ? " on" : "") + '" data-f="__rg">' + (state.rg ? "收起地区" : "按地区 ▾") + "</button>";
+    const box = $("#newsChips");
+    if (box) box.innerHTML = html;
   }
 
   function renderMeta() {
@@ -323,8 +339,13 @@
   if (chipBox) chipBox.addEventListener("click", (e) => {
     const b = e.target.closest(".nchip");
     if (!b) return;
-    state.filter = b.dataset.f;
     Speech.cancel();
+    if (b.dataset.f === "__rg") {
+      state.rg = !state.rg;
+      renderChips();
+      return;
+    }
+    state.filter = b.dataset.f;
     renderChips();
     renderMeta();
     renderList();
