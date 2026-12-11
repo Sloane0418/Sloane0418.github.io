@@ -523,7 +523,7 @@
       "</div>" +
     "</div>";
   const freeRow = $(".free-row");
-  if (freeRow) freeRow.parentNode.insertBefore(wrap, freeRow);
+  if (freeRow) { freeRow.parentNode.insertBefore(wrap, freeRow); freeRow.style.display = "none"; }
   else $("#replyArea").appendChild(wrap);
 
   const bigMic = $("#bigMic");
