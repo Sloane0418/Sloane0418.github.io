@@ -1,4 +1,4 @@
-/* 情景训练：场景选择 + 对话引擎 */
+/* 情景训练：场景库（分类/难度/搜索）+ 对话引擎 */
 (function () {
   "use strict";
 
@@ -6,49 +6,211 @@
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
   const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
-  let filter = "all";
-  let cur = null;   // 当前场景
-  let step = 0;     // 第几轮
-  let picked = [];  // 本轮选择的分数
-  let tips = [];    // 收到的地道表达提示
+  /* ---------- 场景库元信息（分类 / 封面 / 难度） ---------- */
+  const LIB = {
+    booth: { cat: "trade", level: "A2", cv: 1 },
+    quote: { cat: "trade", level: "B1", cv: 2 },
+    price: { cat: "trade", level: "B1", cv: 3 },
+    follow: { cat: "trade", level: "B1", cv: 4 },
+    factory: { cat: "trade", level: "B1", cv: 5 },
+    complaint: { cat: "trade", level: "B1", cv: 6 },
+    invite: { cat: "trade", level: "A2", cv: 7 },
+    sample: { cat: "trade", level: "B1", cv: 8 },
+    payment: { cat: "trade", level: "B1", cv: 1 },
+    shipping: { cat: "trade", level: "A2", cv: 2 },
+    catalog: { cat: "trade", level: "A2", cv: 3 },
+    reorder: { cat: "trade", level: "B1", cv: 4 },
+    smalltalk: { cat: "daily", level: "A2", cv: 5 },
+    restaurant: { cat: "daily", level: "A1", cv: 6 },
+    shopping: { cat: "daily", level: "A2", cv: 7 },
+    taxi: { cat: "travel", level: "A2", cv: 8 },
+    travel: { cat: "travel", level: "A1", cv: 1 },
+    customs: { cat: "travel", level: "A2", cv: 2 },
+    wayfinding: { cat: "travel", level: "A1", cv: 3 },
+    meeting: { cat: "work", level: "B1", cv: 4 },
+    colleague: { cat: "work", level: "A2", cv: 5 },
+    interview: { cat: "work", level: "A2", cv: 6 },
+    presentation: { cat: "work", level: "B1", cv: 7 }
+  };
+
+  const CATS = [
+    { id: "all", name: "全部课程" },
+    { id: "trade", name: "外贸展会" },
+    { id: "work", name: "职场商务" },
+    { id: "daily", name: "日常生活" },
+    { id: "travel", name: "出国旅游" },
+    { id: "recent", name: "最近学过" }
+  ];
+
+  const RAW = [].concat(window.SCENARIOS || [], window.SCENARIOS_B || [], window.SCENARIOS_C || []);
+  const BY_ID = {};
+  RAW.forEach((s) => { BY_ID[s.id] = s; });
+
+  const ITEMS = Object.keys(LIB)
+    .filter((id) => BY_ID[id])
+    .map((id) => {
+      const s = BY_ID[id];
+      const m = LIB[id];
+      return {
+        id: id, s: s, cat: m.cat, level: s.level || m.level, cv: m.cv,
+        title: s.title, sub: s.subtitle, icon: s.icon,
+        rounds: (s.order || []).length, min: s.minutes, scene: s.scene
+      };
+    });
+
+  /* ---------- 状态 ---------- */
+  let cat = "all";
+  let lvl = "all";
+  let q = "";
+  let cur = null;
+  let step = 0;
+  let picked = [];
+  let tips = [];
   let busy = false;
   let asr = null;
 
-  /* ---------- 场景卡片 ---------- */
-  function renderGrid() {
-    const list = SCENARIOS.filter((s) => filter === "all" || s.tag === filter);
-    $("#sceneGrid").innerHTML = list.map((s) => (
-      '<div class="scene-card" data-id="' + s.id + '">' +
-      '<div class="sc-top"><span class="icon">' + s.icon + "</span>" +
-      '<span class="tags"><span>' + esc(s.tag) + "</span><span>" + esc(s.level) + "</span></span></div>" +
-      "<h3>" + esc(s.title) + "</h3>" +
-      '<p class="sub">' + esc(s.subtitle) + "</p>" +
-      '<div class="sc-foot"><span>' + esc(s.scene) + " · " + s.minutes + " 分钟</span>" +
-      '<span class="start">开始 →</span></div></div>'
-    )).join("");
+  /* ---------- 练习次数统计（本地） ---------- */
+  function counts() {
+    const m = {};
+    const h = (window.App && App.Store && App.Store.data.history) || [];
+    h.forEach((x) => {
+      if (x.type !== "scene") return;
+      const t = String(x.label || "").replace("（完成）", "");
+      m[t] = (m[t] || 0) + 1;
+    });
+    return m;
   }
 
-  $("#sceneFilter").addEventListener("click", (e) => {
-    const b = e.target.closest(".chip");
+  function recentItems() {
+    const out = [];
+    const h = (window.App && App.Store && App.Store.data.history) || [];
+    h.forEach((x) => {
+      if (x.type !== "scene") return;
+      const t = String(x.label || "").replace("（完成）", "");
+      const it = ITEMS.find((i) => i.title === t);
+      if (it && !out.some((o) => o.id === it.id)) out.push(it);
+    });
+    return out;
+  }
+
+  function inCat(it) {
+    if (cat === "all") return true;
+    if (cat === "recent") return recentItems().some((r) => r.id === it.id);
+    return it.cat === cat;
+  }
+
+  function matched(it) {
+    if (!q) return true;
+    const hay = (it.title + " " + it.sub + " " + it.scene + " " + (it.s.goal || "")).toLowerCase();
+    return q.split(/\s+/).every((w) => hay.indexOf(w) >= 0);
+  }
+
+  function filtered() {
+    return ITEMS.filter((it) => inCat(it) && (lvl === "all" || it.level === lvl) && matched(it));
+  }
+
+  /* ---------- 左侧分类 ---------- */
+  function renderRail() {
+    const html = CATS.map((c) => {
+      const n = c.id === "all" ? ITEMS.length : c.id === "recent" ? recentItems().length : ITEMS.filter((i) => i.cat === c.id).length;
+      return '<button data-cat="' + c.id + '" class="' + (cat === c.id ? "active" : "") + '">' + esc(c.name) + "<i>" + n + " 课</i></button>";
+    }).join("");
+    $("#catRail").innerHTML = html;
+  }
+
+  /* ---------- 难度筛选 ---------- */
+  function renderChips() {
+    const pool = ITEMS.filter(inCat);
+    const defs = [{ id: "all", name: "全部难度" }, { id: "A1", name: "A1 入门" }, { id: "A2", name: "A2 初级" }, { id: "B1", name: "B1 中级" }];
+    $("#levelChips").innerHTML = defs.map((d) => {
+      const n = d.id === "all" ? pool.length : pool.filter((i) => i.level === d.id).length;
+      return '<button class="chip' + (lvl === d.id ? " active" : "") + '" data-lvl="' + d.id + '">' + esc(d.name) + (n ? "" : " · 0") + "</button>";
+    }).join("");
+  }
+
+  /* ---------- 每日一练 ---------- */
+  function renderDaily() {
+    const pool = ITEMS.filter((i) => i.cat === "trade" && i.level !== "B1");
+    const pool2 = pool.length ? pool : ITEMS;
+    const idx = Math.floor(Date.now() / 86400000) % pool2.length;
+    const it = pool2[idx];
+    const box = $("#dailyCard");
+    box.innerHTML =
+      '<div class="dc-left"><span class="dc-tag">每日一练</span>' +
+      '<strong>' + it.icon + " " + esc(it.title) + '</strong>' +
+      '<p>' + esc(it.sub) + " · " + it.rounds + " 轮 · 约 " + it.min + ' 分钟</p></div>' +
+      '<button class="btn solid small" data-daily="' + it.id + '">开始 →</button>';
+  }
+
+  /* ---------- 场景列表 ---------- */
+  function renderList() {
+    const list = filtered();
+    const cm = counts();
+    const box = $("#libList");
+    if (!list.length) {
+      box.innerHTML = '<p class="empty">这个分类下还没有场景，换个分类或搜别的词试试。</p>';
+      return;
+    }
+    box.innerHTML = list.map((it) => {
+      const n = cm[it.title] || 0;
+      return (
+        '<div class="lib-card" data-id="' + it.id + '">' +
+        '<div class="cv cv' + it.cv + '"><span>' + it.icon + "</span><b>" + esc(it.level) + "</b></div>" +
+        '<div class="lc-body"><h3>' + esc(it.title) + '<i class="pill">' + it.rounds + ' 轮</i></h3>' +
+        "<p>" + esc(it.sub) + "</p>" +
+        '<div class="lc-foot"><span>' + esc(it.scene) + " · " + it.min + " 分钟</span>" +
+        (n ? '<span class="done">已练 ' + n + " 次</span>" : "") + "</div></div>" +
+        '<span class="lc-go">开始 →</span></div>'
+      );
+    }).join("");
+  }
+
+  function renderAll() {
+    renderRail();
+    renderChips();
+    renderDaily();
+    renderList();
+  }
+
+  $("#catRail").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-cat]");
     if (!b) return;
-    filter = b.dataset.f;
-    $$(".chip", $("#sceneFilter")).forEach((c) => c.classList.toggle("active", c === b));
-    renderGrid();
+    cat = b.dataset.cat;
+    renderAll();
   });
 
-  $("#sceneGrid").addEventListener("click", (e) => {
-    const card = e.target.closest(".scene-card");
-    if (!card) return;
-    openScene(card.dataset.id);
+  $("#levelChips").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-lvl]");
+    if (!b) return;
+    lvl = b.dataset.lvl;
+    renderChips();
+    renderList();
+  });
+
+  $("#sceneSearch").addEventListener("input", (e) => {
+    q = e.target.value.trim().toLowerCase();
+    renderList();
+  });
+
+  $("#dailyCard").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-daily]");
+    if (b) openScene(b.dataset.daily);
+  });
+
+  $("#libList").addEventListener("click", (e) => {
+    const card = e.target.closest(".lib-card");
+    if (card) openScene(card.dataset.id);
   });
 
   /* ---------- 训练室 ---------- */
   function openScene(id) {
-    const s = SCENARIOS.find((x) => x.id === id);
+    const s = BY_ID[id];
     if (!s) return;
-    cur = s; step = 0; picked = []; tips = []; busy = false;
+    cur = s;
+    cur._meta = LIB[id] || { level: "A2", cat: "trade" };
+    step = 0; picked = []; tips = []; busy = false;
     $("#stSceneName").textContent = s.icon + " " + s.title;
-    $("#stSceneSub").textContent = s.scene + " · " + s.level;
+    $("#stSceneSub").textContent = s.scene + " · " + cur._meta.level + " · " + s.order.length + " 轮";
     $("#stGoal").textContent = s.goal;
     $("#stBank").innerHTML = s.bank.map((b) => "<span>" + esc(b) + "</span>").join("");
     $("#chat").innerHTML = "";
@@ -68,6 +230,7 @@
     Speech.cancel();
     if (asr && asr.abort) { try { asr.abort(); } catch (e) {} }
     asr = null;
+    renderAll();
   }
 
   $("#studioBack").addEventListener("click", closeScene);
@@ -143,15 +306,14 @@
     return "客户可能听不太懂";
   }
 
-  function choose(o, btn) {
+  function choose(o) {
     if (busy) return;
     busy = true;
     Speech.cancel();
     userBubble(o.en, o.cn);
     picked.push(o.score || 1);
     $("#options").innerHTML = "";
-    const secs = 40;
-    App.Store.practice("scene", cur.title, null, secs);
+    App.Store.practice("scene", cur.title, null, 40);
 
     setTimeout(() => {
       if (o.reaction) npcBubble(o.reaction, o.reactionCn);
@@ -229,18 +391,16 @@
       '<p class="reply-label" style="margin-bottom:6px">带走这几句</p>' +
       '<ul class="rlist">' + uniq.slice(0, 6).map((t) => "<li>" + esc(t.en) + "</li>").join("") + "</ul>" +
       '<div class="ractions"><button class="btn solid" id="rcAgain">再练一次</button>' +
-      '<button class="btn ghost" id="rcOther">换个场景</button></div>';
+      '<button class="btn ghost" id="rcOther">回场景库</button></div>';
 
     $("#rcAgain").addEventListener("click", () => openScene(cur.id));
-    $("#rcOther").addEventListener("click", closeScene);
+    $("#rcOther").addEventListener("click", () => { closeScene(); window.App.switchView("scenes"); });
 
     App.Store.practice("scene", cur.title + "（完成）", pct, 30);
     scrollChat();
   }
 
-  renderGrid();
-
-  // 顶部中英对照开关
+  /* ---------- 中英对照开关 ---------- */
   const head = $(".studio-head");
   const toggle = document.createElement("button");
   toggle.className = "btn ghost small";
@@ -252,5 +412,6 @@
   });
   head.insertBefore(toggle, $(".studio-progress"));
 
-  window.Scenes = { open: openScene };
+  renderAll();
+  window.Scenes = { open: openScene, items: ITEMS };
 })();
