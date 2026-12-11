@@ -2,7 +2,10 @@
 window.Speech = (function () {
   let voices = [];
   let picked = null;
-  let current = null;
+  let gen = 0;          // 每次朗读递增，旧朗读的回调一律作废
+  let busy = false;
+  let retryTimer = null;
+  let holdTimer = null;
 
   function score(v) {
     const n = (v.name || "").toLowerCase();
@@ -31,42 +34,105 @@ window.Speech = (function () {
     window.speechSynthesis.onvoiceschanged = load;
   }
 
+  function clearTimers() {
+    if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; }
+    if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
+  }
+
+  /* 停止当前朗读：同时作废它的 onend，避免旧句子的"读完了"把链条带下去 */
   function cancel() {
-    current = null;
-    if (window.speechSynthesis) window.speechSynthesis.cancel();
+    gen += 1;
+    clearTimers();
+    busy = false;
+    try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) {}
+  }
+
+  function make(text, rate, my, opt) {
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = (picked && picked.lang) || "en-US";
+    if (picked) u.voice = picked;
+    u.rate = rate || 1;
+    u.pitch = 1;
+    u.onboundary = function (e) {
+      if (my !== gen) return;
+      if (opt.onBoundary && typeof e.charIndex === "number") opt.onBoundary(e.charIndex);
+    };
+    u.onend = function () {
+      if (my !== gen) return;          // 已被新的朗读接管，不再回调
+      busy = false;
+      clearTimers();
+      if (opt.onEnd) opt.onEnd();
+    };
+    u.onerror = function () {
+      if (my !== gen) return;
+      busy = false;
+      clearTimers();
+      if (opt.onEnd) opt.onEnd();
+    };
+    return u;
   }
 
   /**
-   * 朗读文本
+   * 朗读文本。点一下就立刻读，不会因为上一次朗读还在队列里而哑火或补读。
    * @param {string} text
    * @param {{rate?:number,onBoundary?:function,onEnd?:function}} opt
    */
   function speak(text, opt) {
     opt = opt || {};
-    if (!window.speechSynthesis) {
+    const body = (text || "").trim();
+    if (!window.speechSynthesis || !body) {
       if (opt.onEnd) opt.onEnd();
       return;
     }
-    cancel();
-    if (!picked) load();
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = (picked && picked.lang) || "en-US";
-    if (picked) u.voice = picked;
-    u.rate = opt.rate || 1;
-    u.pitch = 1;
-    u.onboundary = function (e) {
-      if (opt.onBoundary && typeof e.charIndex === "number") opt.onBoundary(e.charIndex);
+    const synth = window.speechSynthesis;
+    const my = (gen += 1);
+    const rate = opt.rate || 1;
+    clearTimers();
+
+    let done = false;
+    const o = {
+      onBoundary: opt.onBoundary,
+      onEnd: function () {
+        if (done) return;
+        done = true;
+        clearTimers();
+        if (opt.onEnd) opt.onEnd();
+      }
     };
-    u.onend = function () {
-      if (current === u) current = null;
-      if (opt.onEnd) opt.onEnd();
-    };
-    u.onerror = function () {
-      if (current === u) current = null;
-      if (opt.onEnd) opt.onEnd();
-    };
-    current = u;
-    window.speechSynthesis.speak(u);
+
+    function fire() {
+      if (my !== gen) return;
+      busy = true;
+      try {
+        synth.resume();
+        synth.speak(make(body, rate, my, o));
+      } catch (e) {
+        busy = false;
+        if (opt.onEnd) opt.onEnd();
+        return;
+      }
+      /* Chrome 偶尔把 cancel 后立刻发的那一句吞掉：没声音也没回调。
+         240ms 后确认一次，还没开始就补发同一句。 */
+      retryTimer = setTimeout(function () {
+        retryTimer = null;
+        if (my !== gen || done) return;
+        if (synth.speaking || synth.pending) return;
+        try { synth.speak(make(body, rate, my, o)); } catch (e) {}
+      }, 240);
+    }
+
+    /* 上一句还在说：先掐掉再立刻读，中间不留空档，才不会"点了没声、
+       过一会儿又自己冒出来"。 */
+    if (busy || synth.speaking || synth.pending) {
+      try { synth.cancel(); } catch (e) {}
+      busy = false;
+      holdTimer = setTimeout(function () {
+        holdTimer = null;
+        fire();
+      }, 60);
+    } else {
+      fire();
+    }
   }
 
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
