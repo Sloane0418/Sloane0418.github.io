@@ -1,32 +1,34 @@
 /* 语音：TTS 朗读 + 浏览器语音识别 + 逐词对齐打分 */
 window.Speech = (function () {
-  let voices = [];
   let picked = null;
   let gen = 0;          // 每次朗读递增，旧朗读的回调一律作废
   let busy = false;
-  let retryTimer = null;
+  let watchTimer = null;
   let holdTimer = null;
+  let lastWordTap = 0;
 
+  /* 选嗓音：优先本机嗓音（离线也能出声），网络嗓音容易被墙或超时 -> 点了没声 */
   function score(v) {
     const n = (v.name || "").toLowerCase();
-    const lang = (v.lang || "").toLowerCase();
+    const lang = (v.lang || "").toLowerCase().replace("_", "-");
     let s = 0;
-    if (lang.startsWith("en")) s += 10;
-    if (lang === "en-us" || lang === "en_us") s += 6;
-    if (lang === "en-gb" || lang === "en_gb") s += 4;
-    if (n.includes("google us english")) s += 14;
-    if (n.includes("samantha")) s += 12;
-    if (n.includes("aria") || n.includes("jenny") || n.includes("zira")) s += 10;
-    if (n.includes("natural") || n.includes("neural")) s += 6;
-    if (n.includes("google")) s += 4;
+    if (lang.indexOf("en") === 0) s += 10;
+    if (lang === "en-us") s += 6;
+    if (lang === "en-gb") s += 4;
+    if (v.localService === true) s += 30;              // 本机嗓音最要紧
+    if (n.indexOf("natural") > -1 || n.indexOf("neural") > -1) s += 14;
+    if (n.indexOf("samantha") > -1 || n.indexOf("aria") > -1 || n.indexOf("jenny") > -1 || n.indexOf("zira") > -1) s += 8;
+    if (n.indexOf("google") > -1) s -= 6;              // google 嗓音多数要走网络
     return s;
   }
 
   function load() {
     if (!window.speechSynthesis) return;
-    voices = window.speechSynthesis.getVoices() || [];
-    if (!voices.length) return;
-    picked = voices.slice().sort((a, b) => score(b) - score(a))[0];
+    const list = window.speechSynthesis.getVoices() || [];
+    if (!list.length) return;
+    const english = list.filter((v) => (v.lang || "").toLowerCase().indexOf("en") === 0);
+    const pool = english.length ? english : list;
+    picked = pool.slice().sort((a, b) => score(b) - score(a))[0] || null;
   }
 
   if (window.speechSynthesis) {
@@ -36,7 +38,6 @@ window.Speech = (function () {
 
   /* 用户点了单词：紧接着由「连续朗读」排上队的下一句直接作废，
      免得点完单词页面还自己一句句往下读。 */
-  let lastWordTap = 0;
   if (typeof document !== "undefined") {
     document.addEventListener("click", function (e) {
       const t = e.target;
@@ -59,7 +60,7 @@ window.Speech = (function () {
   }
 
   function clearTimers() {
-    if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; }
+    if (watchTimer) { clearTimeout(watchTimer); watchTimer = null; }
     if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
   }
 
@@ -71,15 +72,19 @@ window.Speech = (function () {
     try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) {}
   }
 
-  function make(text, rate, my, opt, onStart) {
+  function make(text, rate, my, opt, attempt, state) {
     const u = new SpeechSynthesisUtterance(text);
-    u.lang = (picked && picked.lang) || "en-US";
-    if (picked) u.voice = picked;
+    const v = attempt === 0 ? picked : null;   // 第二次直接交给系统默认嗓音
+    if (v) { u.voice = v; u.lang = v.lang || "en-US"; }
+    else { u.lang = (picked && picked.lang) || "en-US"; }
     u.rate = rate || 1;
     u.pitch = 1;
+    u.volume = 1;
+
     u.onstart = function () {
       if (my !== gen) return;
-      if (onStart) onStart();
+      state.started = true;
+      if (opt.onStart) opt.onStart();
     };
     u.onboundary = function (e) {
       if (my !== gen) return;
@@ -87,6 +92,7 @@ window.Speech = (function () {
     };
     u.onend = function () {
       if (my !== gen) return;          // 已被新的朗读接管，不再回调
+      state.done = true;
       busy = false;
       clearTimers();
       if (opt.onEnd) opt.onEnd();
@@ -94,16 +100,64 @@ window.Speech = (function () {
     u.onerror = function () {
       if (my !== gen) return;
       busy = false;
+      /* 嗓音不对/网络嗓音超时：换系统默认嗓音再试一次，别直接哑掉 */
+      if (attempt === 0) {
+        clearTimers();
+        const delay = 120;
+        holdTimer = setTimeout(function () {
+          holdTimer = null;
+          if (my !== gen || state.done) return;
+          play(text, rate, my, opt, 1, state);
+        }, delay);
+        return;
+      }
+      state.done = true;
       clearTimers();
       if (opt.onEnd) opt.onEnd();
     };
     return u;
   }
 
+  function play(text, rate, my, opt, attempt, state) {
+    if (my !== gen) return;
+    const synth = window.speechSynthesis;
+    if (!synth) { if (opt.onEnd) opt.onEnd(); return; }
+    let u;
+    try {
+      u = make(text, rate, my, opt, attempt, state);
+    } catch (e) {
+      if (opt.onEnd) opt.onEnd();
+      return;
+    }
+    busy = true;
+    try {
+      synth.resume();                  // cancel 之后 Chrome 有时停在 paused
+      synth.speak(u);
+    } catch (e) {
+      busy = false;
+      if (opt.onEnd) opt.onEnd();
+      return;
+    }
+
+    /* 看门狗：没出声才补救。已经在播（synth.speaking）就绩不打断，
+       免得读到一半被 cancel 掉，听上去就是"点了没声"。 */
+    const wait = attempt === 0 ? 1400 : 900;
+    watchTimer = setTimeout(function () {
+      watchTimer = null;
+      if (my !== gen || state.done || state.started) return;
+      const speaking = !!(synth.speaking || synth.pending);
+      if (speaking) return;             // 正在播，只是没报 onstart
+      if (attempt === 0) { play(text, rate, my, opt, 1, state); return; }
+      busy = false;
+      state.done = true;
+      if (opt.onEnd) opt.onEnd();
+    }, wait);
+  }
+
   /**
    * 朗读文本。点一下就立刻读，不会因为上一次朗读还在队列里而哑火或补读。
    * @param {string} text
-   * @param {{rate?:number,onBoundary?:function,onEnd?:function}} opt
+   * @param {{rate?:number,onStart?:function,onBoundary?:function,onEnd?:function}} opt
    */
   function speak(text, opt) {
     opt = opt || {};
@@ -116,59 +170,17 @@ window.Speech = (function () {
     const synth = window.speechSynthesis;
     const my = (gen += 1);
     const rate = opt.rate || 1;
+    const state = { started: false, done: false };
     clearTimers();
 
-    let done = false;
-    const o = {
-      onBoundary: opt.onBoundary,
-      onEnd: function () {
-        if (done) return;
-        done = true;
-        clearTimers();
-        if (opt.onEnd) opt.onEnd();
-      }
-    };
+    const start = function () { play(body, rate, my, opt, 0, state); };
 
-    function fire(step) {
-      if (my !== gen) return;
-      step = step || 0;
-      if (step > 2) { busy = false; if (opt.onEnd) opt.onEnd(); return; }
-      let started = false;
-      const u = make(body, rate, my, o, function () { started = true; });
-      busy = true;
-      try {
-        synth.resume();
-        synth.speak(u);
-      } catch (e) {
-        busy = false;
-        if (opt.onEnd) opt.onEnd();
-        return;
-      }
-      /* 没等到 onstart 就是没真开口。第一次直接补发（不 cancel，因为
-         "刚 cancel 完再 speak" 正是被吞的成因）；还不行才清空队列重发。 */
-      retryTimer = setTimeout(function () {
-        retryTimer = null;
-        if (my !== gen || done || started) return;
-        if (step === 0) { fire(1); return; }
-        try { synth.cancel(); } catch (e) {}
-        setTimeout(function () {
-          if (my !== gen || done || started) return;
-          fire(step + 1);
-        }, 150);
-      }, step === 0 ? 300 : 450);
-    }
-
-    /* 上一句还在说：先掐掉再读，中间留一口气，才不会"点了没声、
-       过一会儿又自己冒出来"。 */
     if (busy || synth.speaking || synth.pending) {
       try { synth.cancel(); } catch (e) {}
       busy = false;
-      holdTimer = setTimeout(function () {
-        holdTimer = null;
-        fire(0);
-      }, 90);
+      holdTimer = setTimeout(function () { holdTimer = null; start(); }, 140);
     } else {
-      fire(0);
+      start();
     }
   }
 
