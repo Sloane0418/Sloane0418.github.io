@@ -18,15 +18,51 @@
     travel: [["Is there anything you'd recommend nearby?", ""]]
   };
   const FRAMES = {
-    trade: ["The main reason is …", "It depends on the quantity — …", "What I'd suggest is …"],
-    daily: ["To be honest, …", "It depends — usually I …", "The thing is, …"],
-    work: ["From my side, …", "What I'd do first is …", "To put it simply, …"],
-    travel: ["If I were you, I'd …", "It's worth …", "The easiest way is …"]
+    trade: ["The main reason is …", "It depends on the quantity — …", "What I'd suggest is …",
+      "In practice, we …", "Let me give you the numbers — …", "To put it simply, …"],
+    daily: ["To be honest, …", "It depends — usually I …", "The thing is, …",
+      "In my case, …", "Lately I've been …", "What I usually do is …"],
+    work: ["From my side, …", "What I'd do first is …", "To put it simply, …",
+      "The short answer is …", "What matters most here is …", "In practice, we …"],
+    travel: ["If I were you, I'd …", "It's worth …", "The easiest way is …",
+      "You could also …", "In my experience, …", "What I'd do is …"]
   };
   const REACT = {
     3: ["That's clear — I've got what I need.", "很清楚，我要的信息都有了。"],
     2: ["Okay, I follow you. Could you give me one example?", "好的，我明白。能给我一个例子吗？"],
-    1: ["Sorry, I didn't quite catch that. Could you say it again, a bit slower?", "抱歉没听清，你能慢一点再说一遍吗？"]
+    1: ["Right, I've got it. Let's keep going.", "好的，我记下了，我们继续。"]
+  };
+  /* Extra open rounds: same ground, sharper angle. Never a new topic. */
+  const PUSH = {
+    trade: [
+      ["Let's stay on this order — say it again with a number in it.", "还是这个订单，这次带上一个具体数字。"],
+      ["If I pushed back on the price, what would you say?", "如果我在价格上压你，你怎么接？"],
+      ["What's the risk for me if we do it your way?", "按你的方案，我这边有什么风险？"],
+      ["And what do you need from me to close this?", "要成这事，你需要我做什么？"],
+      ["Same question, but a first order — what changes?", "同样的问题换成首单，有什么不同？"],
+      ["One sentence, short version — go.", "一句话版本，来。"]
+    ],
+    daily: [
+      ["Stick with that — give me one example from your own week.", "还说这个，举一个你自己这周的例子。"],
+      ["What would you do if that didn't work?", "那要是不管用，你怎么办？"],
+      ["How often does that come up for you?", "这事你多久遇到一次？"],
+      ["What does that cost you, roughly?", "那大概让你花多少？"],
+      ["One sentence, short version — go.", "一句话版本，来。"]
+    ],
+    work: [
+      ["Stay on this — what's the first thing you'd do on Monday?", "还说这件，周一你第一件事做什么？"],
+      ["Who else has to agree before this moves?", "还有谁点头这事才能推进？"],
+      ["What's the risk if we don't decide this week?", "这周不定下来，风险是什么？"],
+      ["What would you need from me to make it happen?", "你需要我做什么才能推成？"],
+      ["One sentence, short version — go.", "一句话版本，来。"]
+    ],
+    travel: [
+      ["Stay with that — what's the back-up if it falls through?", "还说这个，万一不行备选是什么？"],
+      ["Roughly what would that cost me?", "那大概要花我多少钱？"],
+      ["Anything I should watch out for?", "有什么要特别留意的吗？"],
+      ["What would you do if there were no seats left?", "要是没位子了你怎么办？"],
+      ["One sentence, short version — go.", "一句话版本，来。"]
+    ]
   };
   const FB = {
     3: "Natural — that is how a buyer would actually say it.",
@@ -329,15 +365,22 @@
     busy = false;
     const c = catOf(cur.id);
     const pool = sceneQuestions(cur.id);
-    const pair = pool[k % pool.length];
+    let pair;
+    if (k < pool.length) {
+      pair = pool[k];                                  // this lesson's own questions first
+    } else {
+      const push = PUSH[c] || PUSH.daily;              // then the same ground, sharper
+      pair = push[(k - pool.length) % push.length];
+    }
     if (k === 0) noteBubble("<b>Open talk.</b> The scripted part is over. From here I only ask about this lesson — answer in your own words.");
     npcBubble(pair[0], pair[1]);
 
     const frames = FRAMES[c] || FRAMES.daily;
+    const rot = frames.slice(k * 2 % frames.length).concat(frames.slice(0, k * 2 % frames.length)).slice(0, 3);
     $("#options").innerHTML =
       '<p class="open-hint">No options this round. Start with one of these (tap to drop it into your answer):</p>' +
       '<div class="open-frames">' +
-      frames.map((f) => '<button type="button" data-frame="' + esc(f) + '">' + esc(f) + "</button>").join("") +
+      rot.map((f) => '<button type="button" data-frame="' + esc(f) + '">' + esc(f) + "</button>").join("") +
       "</div>";
     $("#replyArea").classList.remove("hidden");
     scrollChat();
@@ -417,10 +460,10 @@
       if (key && t.indexOf(key) >= 0 && used.indexOf(b) < 0) used.push(b);
     });
     let sc = 1;
-    if (words >= 8) sc++;
+    if (words >= (isOpen ? 4 : 7)) sc++;
     if (isOpen) {
       const linkers = /\b(because|so|since|but|although|if|usually|actually|depends|to be honest)\b/i;
-      if (words >= 14 || linkers.test(text)) sc++;
+      if (words >= 11 || linkers.test(text)) sc++;
     } else if (used.length >= 1) {
       sc++;
     }
@@ -453,8 +496,6 @@
     picked.push(r.sc);
 
     feedbackBubble(body, fixed, best ? best.en : "", why);
-    // the customer reads your answer back in a native voice before reacting
-    say.push(fixed || body, 0.95);
 
     tips.push({ tip: why, en: (best && best.en) || body, score: r.sc });
 
@@ -476,19 +517,13 @@
     picked.push(r.sc);
     App.Store.practice("scene", cur.title, null, 40);
 
-    const c = catOf(cur.id);
-    const frames = FRAMES[c] || FRAMES.daily;
-    const bank = (cur.bank || [])[0] || "";
-    const model = frames[0];
-
     const fixed = polish(text);
     const why = r.sc >= 3
       ? "Complete: what, a reason, and enough length for me to answer."
       : r.sc === 2
-        ? "The idea is there — add a reason (because…) or one concrete number."
-        : "Too short, so I have to ask again. Give me what and why.";
-    feedbackBubble(text, fixed, model, why, bank || "your own example");
-    say.push(fixed || text, 0.95);
+        ? "Fine as it stands — one more clause (because… / so…) would make it flow."
+        : "Short for an open answer. Two sentences: what, and why.";
+    feedbackBubble(text, fixed, "", why, "");
 
     tips.push({ tip: "Open talk: " + why, en: text, score: r.sc });
 
