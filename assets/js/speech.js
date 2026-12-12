@@ -52,7 +52,7 @@ window.Speech = (function () {
 
   function cancelPendingChain(body) {
     if (body.indexOf(" ") === -1) return false;        // 单词本身不拦
-    if (Date.now() - lastWordTap > 600) return false;
+    if (Date.now() - lastWordTap > 220) return false;
     const hot = document.querySelectorAll(".sent.playing");
     for (let i = 0; i < hot.length; i++) hot[i].classList.remove("playing");
     clearHighlightWords();
@@ -139,8 +139,8 @@ window.Speech = (function () {
       return;
     }
 
-    /* 看门狗：没出声才补救。已经在播（synth.speaking）就绩不打断，
-       免得读到一半被 cancel 掉，听上去就是"点了没声"。 */
+    /* 看门狗：没出声才补救。已经在播（synth.speaking）就绝不打断，
+       免得读到一半被 cancel 掐掉，听上去就是"点了没声"。 */
     const wait = attempt === 0 ? 1400 : 900;
     watchTimer = setTimeout(function () {
       watchTimer = null;
