@@ -1,5 +1,5 @@
-/* Open talk, third block: four more follow-up angles per field, so a 15-round run
-   (twelve open rounds on a three-line lesson) never comes back to the same wording. */
+/* Open talk stays on the lesson: drop the field-wide angle questions so every
+   lesson keeps only its own set, then scene.js adds same-ground pushes. */
 window.SOPEN = window.SOPEN || {};
 (function () {
   "use strict";
@@ -72,40 +72,45 @@ window.SOPEN = window.SOPEN || {};
     sports: "daily"
   };
 
-  const MORE = {
-  trade: [
-    "What would you need from me to make that happen?|需要我这边做什么，这事才能成？",
-    "Who else does this well, and what do they charge?|还有谁做得好，他们收多少？",
-    "What's the worst case if we get this wrong?|万一弄错，最坏的结果是什么？",
-    "If we started next month, what would you do first?|如果下个月就开始，你先做什么？",
-  ],
-  daily: [
-    "What would make that easier for you?|怎么做你会更方便？",
-    "Who would you usually ask about this?|这种事你一般问谁？",
-    "How often does that come up?|这事多久遇到一次？",
-    "If it went wrong, what would you do first?|要是出了岔子，你先做什么？",
-  ],
-  work: [
-    "What would success look like in a month?|一个月后什么样算成功？",
-    "Who could take this over if you're away?|你不在的时候谁接手？",
-    "If you could only cut one thing, what would it be?|如果只能砍一项，你砍哪个？",
-    "How do we avoid this next time?|下次怎么避免？",
-  ],
-  travel: [
-    "What time of day would be safest?|一天里什么时间最稳妥？",
-    "Would that work on a Sunday?|周日也行吗？",
-    "Who should I ask if that doesn't work out?|万一不行，我该问谁？",
-    "How much time should I leave for it?|这事要留多少时间？",
-  ],
+  /* Appended by data-openq-4 / data-openq-5 before this file; they drift off topic. */
+  const DROP = {
+    "Let's go deeper — what usually goes wrong at this stage, and how do you catch it early?|再往深一点：这个环节常出什么问题，你们怎么提前发现？": 1,
+    "Put a number on it: how much, how many, or how long?|给个具体数字：多少钱、多少量、多久？": 1,
+    "Give me one real case — what happened, and what did it cost you?|举一个真实案例：发生了什么，损失多少？": 1,
+    "If I could only give you half the volume, what would you change?|如果我量只有一半，你会怎么调整？": 1,
+    "Let's go deeper — has that ever gone wrong for you? Tell me about one time.|再往深一点：这事你踩过坑吗？讲一次经历。": 1,
+    "What would you do differently next time?|下次你会怎么做得不一样？": 1,
+    "And what usually happens after that?|那之后一般会怎样？": 1,
+    "What do most people get wrong about this?|这事大多数人容易搞错什么？": 1,
+    "Let's go deeper — what's the risk if we don't decide this week?|再往深一点：这周不定下来有什么风险？": 1,
+    "Who else has to agree before this moves?|还有谁点头这事才能推进？": 1,
+    "How would you measure whether it worked?|你怎么衡量它有没有效果？": 1,
+    "What would you do if you were in my seat?|你要坐在我这个位置会怎么做？": 1,
+    "Let's go deeper — what's the back-up if that falls through?|再往深一点：万一不行，备选方案是什么？": 1,
+    "Roughly how much would that cost me?|那大概要花我多少钱？": 1,
+    "Is there a cheaper way to do the same thing?|有没有更便宜的同类办法？": 1,
+    "Anything I should watch out for?|有什么需要特别留意的吗？": 1,
+    "What would you need from me to make that happen?|需要我这边做什么，这事才能成？": 1,
+    "Who else does this well, and what do they charge?|还有谁做得好，他们收多少？": 1,
+    "What's the worst case if we get this wrong?|万一弄错，最坏的结果是什么？": 1,
+    "If we started next month, what would you do first?|如果下个月就开始，你先做什么？": 1,
+    "What would make that easier for you?|怎么做你会更方便？": 1,
+    "Who would you usually ask about this?|这种事你一般问谁？": 1,
+    "How often does that come up?|这事多久遇到一次？": 1,
+    "If it went wrong, what would you do first?|要是出了岔子，你先做什么？": 1,
+    "What would success look like in a month?|一个月后什么样算成功？": 1,
+    "Who could take this over if you're away?|你不在的时候谁接手？": 1,
+    "If you could only cut one thing, what would it be?|如果只能砍一项，你砍哪个？": 1,
+    "How do we avoid this next time?|下次怎么避免？": 1,
+    "What time of day would be safest?|一天里什么时间最稳妥？": 1,
+    "Would that work on a Sunday?|周日也行吗？": 1,
+    "Who should I ask if that doesn't work out?|万一不行，我该问谁？": 1,
+    "How much time should I leave for it?|这事要留多少时间？": 1,
   };
 
   Object.keys(window.SOPEN).forEach(function (id) {
-    const set = MORE[CAT[id]];
-    if (!set) return;
-    const list = window.SOPEN[id];
-    set.forEach(function (line) {
-      if (list.indexOf(line) < 0) list.push(line);
-    });
+    if (!CAT[id]) return;
+    window.SOPEN[id] = window.SOPEN[id].filter(function (q) { return !DROP[q]; });
   });
 })();
 
